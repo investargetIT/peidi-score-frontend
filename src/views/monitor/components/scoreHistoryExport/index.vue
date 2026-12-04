@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { getScoreHistoryList } from "@/api/pmApi";
+import { getScoreHistoryList, getDeptTree } from "@/api/pmApi";
 import { Upload } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { exportScoreHistoryToExcel } from "./export";
+import {
+  isExcludedEmployee,
+  isExcludedEmployeeName
+} from "@/utils/employeeFilter";
+import { buildDeptPathMap, resolveDeptPath } from "@/utils/dept";
 import dayjs from "dayjs";
 
 // 员工花名册：导出以「基地在职员工」为基准，0 积分 0 记录的员工也要占一行
@@ -13,6 +18,7 @@ interface EmployeeRow {
   fullName?: string;
   name?: string;
   site?: string;
+  deptId?: string | number | null;
   email?: string;
   education?: string;
   hireDate?: string;
@@ -101,6 +107,22 @@ const fetchHistoryList = (site: string) => {
 };
 //#endregion
 
+// 部门树：deptId → 部门路径（与团建经费台账同口径），供导出新增的「部门」列使用
+const fetchDeptPathMap = async () => {
+  try {
+    const res: any = await getDeptTree();
+    const tree = Array.isArray(res?.data)
+      ? res.data
+      : Array.isArray(res)
+        ? res
+        : [];
+    return buildDeptPathMap(tree);
+  } catch (error) {
+    console.warn("获取部门树失败，积分记录导出的部门列将留空:", error);
+    return new Map<string, string[]>();
+  }
+};
+
 // 导出前的数据处理
 // 以「基地在职员工花名册」为基准合并积分记录：0 积分、0 记录的员工同样输出一行，
 // 保证 Excel 人数与左侧员工树人数一致。
@@ -108,6 +130,17 @@ const formatData = async (data: ScoreRecordRow[]) => {
   const siteEmployees = (props.employees || []).filter(
     emp => (emp?.site || DEFAULT_SITE_LABEL) === siteName.value
   );
+
+  // 部门列文本：部门树拿不到时留空；deptId 为空/不在树里归入「未分配部门」（与左侧树一致）
+  const deptPathMap = await fetchDeptPathMap();
+  const deptText = (deptId?: string | number | null) => {
+    if (deptPathMap.size === 0) return "";
+    const id =
+      deptId === undefined || deptId === null ? "" : String(deptId).trim();
+    if (!id || !deptPathMap.has(id)) return "未分配部门";
+    const { path } = resolveDeptPath(deptPathMap, id);
+    return path.split("\n").join("/");
+  };
 
   // 匹配口径（兼容性优先，保证「以前有记录的现在也有」）：
   // 1) 主键用「姓名」——与旧版导出一致，历史记录都能对上人；
@@ -218,6 +251,7 @@ const formatData = async (data: ScoreRecordRow[]) => {
     const latest = sortDesc(records)[0];
     return {
       siteName: emp?.site || DEFAULT_SITE_LABEL,
+      department: deptText(emp?.deptId),
       userName,
       email: emp?.email ?? latest?.email ?? "",
       education: emp?.education ?? latest?.education ?? "",
@@ -236,6 +270,11 @@ const formatData = async (data: ScoreRecordRow[]) => {
   const restByName = new Map<string, ScoreRecordRow[]>();
   data.forEach(item => {
     if (consumed.has(item)) return;
+    // 排除名单人员（见 @/utils/employeeFilter）：既不计入导出，也不出现在「未计入」提示里。
+    // 积分记录里的 userId 可能与员工档案不同源，这里同时按姓名兜底判断。
+    if (isExcludedEmployee(item) || isExcludedEmployeeName(item.userName)) {
+      return;
+    }
     const key = nameKey(item.userName);
     if (!restByName.has(key)) restByName.set(key, []);
     restByName.get(key)!.push(item);
@@ -245,6 +284,8 @@ const formatData = async (data: ScoreRecordRow[]) => {
     if (!latest) return;
     extras.push({
       siteName: latest.siteName || siteName.value,
+      // 花名册外记录没有档案 deptId，部门留空
+      department: "",
       userName: latest.userName || "",
       email: latest.email ?? "",
       education: latest.education ?? "",

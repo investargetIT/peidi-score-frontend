@@ -66,7 +66,16 @@
                   </div>
                   <div class="score-block">
                     <div class="score-label">{{ t("monitor.education") }}</div>
-                    <div class="score-value">{{ emp.education }}</div>
+                    <!-- 学历提示：员工档案没填学历，且名下任务里也没填（仅佩蒂智创），
+                         占用学历值位置，与右侧入职日期值同一行高度，列宽不足时自动换行 -->
+                    <div
+                      v-if="needEducationTaskTip(emp)"
+                      class="education-task-tip"
+                    >
+                      <span>{{ t("monitor.educationTaskTipLine1") }}</span>
+                      <span>{{ t("monitor.educationTaskTipLine2") }}</span>
+                    </div>
+                    <div v-else class="score-value">{{ emp.education }}</div>
                   </div>
                   <div class="score-block">
                     <div class="score-label">{{ t("monitor.hiredDate") }}</div>
@@ -358,6 +367,7 @@ import {
   getEnumTypeList,
   updateUserInfo
 } from "@/api/pmApi";
+import { getQaList } from "@/api/task";
 import { ElMessage } from "element-plus";
 import Avatar from "@/assets/user.jpg";
 import { storageLocal } from "@pureadmin/utils";
@@ -669,6 +679,53 @@ const compareEmployeeCards = (a, b) => {
 };
 //#endregion
 
+//#region 员工任务学历提示（仅佩蒂智创）
+// 任务接口（/qa/list）一次返回全部学习任务，用到的字段：userId / fullName / education
+const taskList = ref([]);
+const fetchTaskList = async () => {
+  try {
+    const res = await getQaList();
+    if (res?.code === 200 && Array.isArray(res.data)) {
+      taskList.value = res.data;
+    }
+  } catch (error) {
+    console.error("获取员工任务列表失败:", error);
+  }
+};
+fetchTaskList();
+
+// 任务按 userId / 姓名建索引（userId 优先，姓名兜底，兼容缺 userId 的任务记录）
+const taskIndex = computed(() => {
+  const byUserId = new Map();
+  const byName = new Map();
+  const push = (map, key, task) => {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(task);
+  };
+  taskList.value.forEach(task => {
+    if (!task || typeof task !== "object") return;
+    push(byUserId, String(task.userId ?? "").trim(), task);
+    push(byName, String(task.fullName ?? "").trim(), task);
+  });
+  return { byUserId, byName };
+});
+
+// 员工档案没有学历 + 名下有任务 + 任务里也没填学历 → 卡片红字提示（仅佩蒂智创）
+const needEducationTaskTip = emp => {
+  if (!emp || !isHangzhouEmployee(emp)) return false;
+  if (String(emp.education ?? "").trim()) return false;
+  const userId = String(emp.userId ?? "").trim();
+  const tasks =
+    (userId && taskIndex.value.byUserId.get(userId)) ||
+    taskIndex.value.byName.get(String(emp.name ?? "").trim()) ||
+    [];
+  if (tasks.length === 0) return false;
+  // 多条任务时只要有一条填了学历即视为已填写，避免误报
+  return tasks.every(task => !String(task?.education ?? "").trim());
+};
+//#endregion
+
 // 多选模式下按小方块展示的已选员工
 const selectedEmployeeList = computed(() => {
   const list = (props.backEmployees || []).filter(item =>
@@ -771,8 +828,6 @@ fetchEducationEnum();
 </script>
 
 <style scoped>
-
-
 /* 移动端：管理积分卡片收窄 */
 @media screen and (width <= 768px) {
   .manage-score {
@@ -867,8 +922,10 @@ fetchEducationEnum();
 
 .employee-info-main {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   align-items: flex-start;
+  min-width: 0;
 }
 
 .employee-name {
@@ -894,6 +951,20 @@ fetchEducationEnum();
   display: flex;
   gap: 48px;
   margin-top: 8px;
+}
+
+/* 学历缺失提示（仅佩蒂智创）：占用学历值的位置，两行居中显示，列宽不足时自动换行 */
+.education-task-tip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #cf1322;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
 .score-block {
@@ -1013,7 +1084,7 @@ fetchEducationEnum();
 .info-card .employee-scores {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 6px 12px;
+  gap: 8px 20px;
   width: 100%;
   margin-top: 6px;
 }

@@ -139,6 +139,8 @@
     "updateUserInfoFailed": "User information update failed",
     "fetchEducationEnumFailed": "Failed to fetch education enum",
     "education": "Education",
+    "educationTaskTipLine1": "Education not filled",
+    "educationTaskTipLine2": "in the employee task",
     "hiredDate": "Hired Date",
     "adjustEmployeeInfo": "Adjust Employee Info",
     "adjustInfo": "Adjust Info",

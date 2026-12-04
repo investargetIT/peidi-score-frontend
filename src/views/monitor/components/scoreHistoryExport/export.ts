@@ -7,6 +7,7 @@ import { ElMessage } from "element-plus";
  */
 export interface ScoreRecord {
   siteName: string; // 公司名称
+  department: string; // 部门（按 deptId 解析的部门路径）
   userName: string; // 姓名
   email: string; // 邮箱
   education: string; // 学历
@@ -40,6 +41,7 @@ export const exportScoreHistoryToExcel = async (
     // 设置列宽
     worksheet.columns = [
       { header: "公司名称", key: "siteName", width: 15 },
+      { header: "部门", key: "department", width: 22 },
       { header: "姓名", key: "userName", width: 15 },
       { header: "邮箱", key: "email", width: 25 },
       { header: "学历", key: "education", width: 15 },
@@ -71,7 +73,7 @@ export const exportScoreHistoryToExcel = async (
     // 启用自动筛选（包含所有列）
     worksheet.autoFilter = {
       from: { row: 1, column: 1 },
-      to: { row: 1, column: 8 }
+      to: { row: 1, column: 9 }
     };
 
     // 添加数据行
@@ -81,6 +83,7 @@ export const exportScoreHistoryToExcel = async (
       row.height = ROW_HEIGHT;
       row.values = {
         siteName: item.siteName,
+        department: item.department,
         userName: item.userName,
         email: item.email,
         education: item.education,

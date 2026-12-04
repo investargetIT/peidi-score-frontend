@@ -157,7 +157,7 @@
 
                 <ScoreHistoryExport
                   v-if="isCompanyNode(data.id)"
-                  :employees="employees"
+                  :employees="exportEmployees"
                   @click="handleExport(data)"
                   ref="scoreHistoryExportRef"
                 />
@@ -240,6 +240,7 @@ import {
 import ScoreHistoryExport from "./components/scoreHistoryExport/index.vue";
 import FundSquares from "./components/fundSquares/index.vue";
 import { exportFundLedger } from "./components/fundExport/export";
+import { filterExcludedEmployees } from "@/utils/employeeFilter";
 const { t } = useI18n();
 const props = defineProps({
   employees: Array,
@@ -292,7 +293,7 @@ const handleFundExport = async () => {
   try {
     const result = await exportFundLedger({
       year: new Date().getFullYear(),
-      employees: props.employees || []
+      employees: exportEmployees.value
     });
     if (!result) {
       ElMessage.warning(t("fundDialog.exportEmpty"));
@@ -534,6 +535,12 @@ const applyExpandedKeys = (keys = []) => {
   tree.setExpandedKeys(keys);
 };
 
+// 管理积分人员排除名单见 @/utils/employeeFilter（同时作用于人员树与两类 Excel 导出）
+// 导出（积分记录 / 团建经费台账）使用的花名册：去掉排除名单人员
+const exportEmployees = computed(() =>
+  filterExcludedEmployees(props.employees)
+);
+
 // 监听 props.employees、部门树与「按部门展示」开关变化，构造成 基地 → 部门 → 员工 的员工树
 const treeEmployees = ref([]);
 watch(
@@ -541,7 +548,7 @@ watch(
   ([newVal]) => {
     if (!Array.isArray(newVal)) return;
     const siteMap = {};
-    newVal.forEach(emp => {
+    filterExcludedEmployees(newVal).forEach(emp => {
       const site = emp.site || DEFAULT_SITE_LABEL;
       if (!siteMap[site]) siteMap[site] = [];
       siteMap[site].push({

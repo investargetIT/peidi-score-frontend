@@ -15,6 +15,8 @@
             style="width: 240px"
             v-model="searchForm.fullName"
             clearable
+            filterable
+            :filter-method="filterEmployeeOptions"
             placeholder="请选择员工"
           >
             <el-option
@@ -446,6 +448,7 @@ import { getQaList, updateQaConfig } from "@/api/task";
 import { getFileDownLoadPath } from "@/api/esg";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { ref, onMounted } from "vue";
+import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 
 const exchangeList = ref([]);
@@ -457,6 +460,8 @@ const selectedTask = ref(null);
 const dialogImageUrl = ref("");
 const dialogVisible = ref(false);
 const userList = ref([]);
+// 员工下拉全量选项 / 当前展示选项（搜索过滤后）
+const userOptions = ref([]);
 const statusList = ref([
   {
     label: "待审核",
@@ -478,16 +483,39 @@ const handleShowDetails = row => {
   console.log("查看", row);
 };
 
+// 员工下拉搜索：支持中文包含、拼音全拼/首字母（如 张三 / zhangsan / zs），与员工树搜索口径一致
+const matchEmployeeName = (label, term) => {
+  if (!label || !term) return false;
+  const name = String(label).toLowerCase();
+  if (name.includes(term)) return true;
+  const result = match(name, term);
+  return !!(result && result.length);
+};
+
+const filterEmployeeOptions = query => {
+  const term = String(query || "")
+    .trim()
+    .toLowerCase();
+  if (!term) {
+    userList.value = userOptions.value;
+    return;
+  }
+  userList.value = userOptions.value.filter(item =>
+    matchEmployeeName(item.label, term)
+  );
+};
+
 const getQaListData = () => {
   getQaList().then(res => {
     if (res.code === 200) {
       exchangeList.value = [...res.data].reverse();
       // 获取用户列表
       const users = [...new Set(res.data.map(item => item.fullName))];
-      userList.value = users.map(user => ({
+      userOptions.value = users.map(user => ({
         label: user,
         value: user
       }));
+      userList.value = userOptions.value;
       // 应用筛选
       applyFilters();
     }
@@ -871,8 +899,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-
-
 /* ===== 移动端适配 ===== */
 @media screen and (width <= 768px) {
   .exchange-history-card {
