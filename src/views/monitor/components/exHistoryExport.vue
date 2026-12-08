@@ -37,7 +37,8 @@ const fetchRecordPage = () => {
         searchType: "equals",
         searchValue: '"97"'
       }
-    ])
+    ]),
+    sortStr: JSON.stringify([{ sortName: "createdAt", sortType: "desc" }])
   })
     .then((res: any) => {
       if (res.code === 200) {
@@ -309,7 +310,12 @@ const formatData = async () => {
 </script>
 
 <template>
-  <el-button type="primary" @click="handleExport" :loading="loading">
+  <el-button
+    type="primary"
+    color="#217346"
+    @click="handleExport"
+    :loading="loading"
+  >
     <el-icon class="el-icon--right"><Upload /></el-icon>
     {{ t("redeemMonitor.exportExcel") }}
   </el-button>

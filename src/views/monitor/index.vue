@@ -85,10 +85,10 @@
           </div>
         </transition>
       </el-tab-pane>
-      <el-tab-pane :label="t('redeemMonitor.title')" name="exchange">
+      <el-tab-pane :label="t('redeemManage.tabTitle')" name="exchange">
         <transition name="fade-transform" mode="out-in">
           <div v-if="activeTab === 'exchange'" key="exchange">
-            <ExchangeHistory />
+            <RedeemManage />
           </div>
         </transition>
       </el-tab-pane>
@@ -101,7 +101,7 @@ import { ref, computed, watch, onMounted, nextTick } from "vue";
 import { useI18n } from "vue-i18n";
 import EmployeeList from "./EmployeeList.vue";
 import ManageScore from "./ManageScore.vue";
-import ExchangeHistory from "./ExchangeHistory.vue";
+import RedeemManage from "./RedeemManage.vue";
 import HistoryScore from "./HistoryScore.vue";
 import TaskList from "./TaskList.vue";
 import avatarImg from "@/assets/login/avatar.svg";
@@ -144,7 +144,7 @@ const mobileTabs = computed(() => {
   if (isSiteHangzhou()) {
     list.push({ name: "task", label: t("monitor.task") });
   }
-  list.push({ name: "exchange", label: t("redeemMonitor.title") });
+  list.push({ name: "exchange", label: t("redeemManage.tabTitle") });
   return list;
 });
 

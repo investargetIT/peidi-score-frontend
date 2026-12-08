@@ -45,7 +45,7 @@
 
       <div class="filter-actions">
         <Space>
-          <el-button color="#059669" @click="handleBatchPass">
+          <el-button type="primary" @click="handleBatchPass">
             <el-icon class="el-icon--right"><Check /></el-icon>
             {{ t("redeemMonitor.batchPass") }}
           </el-button>
@@ -390,7 +390,7 @@ const fetchRecordPage = () => {
     pageNo: pagination.pageNo,
     pageSize: pagination.pageSize,
     searchStr: handleSearchStr(),
-    sortStr: ""
+    sortStr: JSON.stringify([{ sortName: "createdAt", sortType: "desc" }])
   })
     .then((res: any) => {
       if (res.code === 200) {
@@ -518,8 +518,6 @@ const handleBatchPass = () => {
 </script>
 
 <style scoped>
-
-
 /* ===== 移动端适配 ===== */
 @media screen and (width <= 768px) {
   .exchange-history-card {

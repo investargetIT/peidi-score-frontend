@@ -42,10 +42,12 @@ const baseUrlApi = (url: string, hasUi = true) => {
   return `https://api.peidigroup.cn/${hasUi ? "ui" : ""}${url}`;
 };
 
-// 开发环境下的接口地址
+// 开发环境下的接口地址（本地后端，便于本地联调）
 const baseUrlApiDev = (url: string, hasUi = true) => {
+  // if (process.env.NODE_ENV === "development") {
+  //   return `http://12.18.1.36:8090/${hasUi ? "ui" : ""}${url}`;
+  // }
   return baseUrlApi(url, hasUi);
-  // return `http://12.18.1.12:8090/${hasUi ? "ui" : ""}${url}`;
 };
 
 const commonUrlApi = (url: string) => `https://user.peidigroup.cn${url}`;
@@ -156,6 +158,11 @@ export const updateUserInfo = data => {
 
 // 获取用户信息
 export const getUserInfoData = params => {
+  if (process.env.NODE_ENV === "development") {
+    return http.request("get", baseUrlApiDev("ui/user/info", false), {
+      params
+    });
+  }
   return http.request("get", baseUrlApi("ui/user/info", false), {
     params
   });
@@ -253,15 +260,92 @@ export interface getExchangeListItem {
   dataSource: number;
   category: string;
   id: number;
+  /** 商品主图，后端已返回带签名参数的完整 URL（http/https 开头，有效期 1 小时） */
   imageUrl: string;
+  /** 所需积分（恒为正数） */
   pointsChange: number;
   ruleId: number;
   title: string;
+  /** 兑换开始时间，为空表示不限 */
+  startTime?: string;
+  /** 兑换结束时间，为空表示不限 */
+  endTime?: string;
+  /** 库存数量：null/负数=不限，0=已售罄，>0=剩余数量 */
+  cnt?: number | null;
+  /** 只读：当前是否在兑换时间内 */
+  inTimeRange?: boolean;
+  /** 只读：是否已售罄（cnt <= 0） */
+  soldOut?: boolean;
 }
-// 获取兑换列表
-export const getExchangeList = () => {
+
+// 兑换商品分页结果
+export interface getExchangeListResult {
+  records: getExchangeListItem[];
+  total: number;
+  size: number;
+  current: number;
+  pages: number;
+}
+
+// 获取兑换列表（分页）
+export const getExchangeList = (params?: {
+  pageNo?: number;
+  pageSize?: number;
+  category?: string;
+  dataSource?: number | string;
+  keyword?: string;
+}) => {
   return http.request("get", baseUrlApiDev("/point/redeem/list"), {
+    params,
     timeout: 60e3
+  });
+};
+
+// 客户端兑换（扣积分）
+// 与 /ui/point/point 底层扣分逻辑一致，额外做商品上下架/兑换时间/积分校验
+export const applyRedeem = (data: {
+  /** 用户id列表 */
+  userIds: Array<number | string>;
+  /** 兑换商品id（ui_point_redeem.id） */
+  redeemId: number | string;
+  /** 操作人id，写入流水 */
+  updateUserId?: number | string;
+}) => {
+  return http.request("post", baseUrlApiDev("/point/redeem/apply"), {
+    data,
+    timeout: 60e3
+  });
+};
+
+// 新增兑换商品（multipart：request=JSON 字符串，image=图片文件选填）
+export const createRedeemGoods = (formData: FormData) => {
+  return http.request("post", baseUrlApiDev("/point/redeem/new"), {
+    data: formData,
+    timeout: 60e3,
+    headers: {
+      "Content-Type": "multipart/form-data"
+    }
+  });
+};
+
+// 修改兑换商品（multipart：request=JSON 字符串，image=图片文件选填）
+export const updateRedeemGoods = (formData: FormData) => {
+  return http.request("post", baseUrlApiDev("/point/redeem/update"), {
+    data: formData,
+    timeout: 60e3,
+    headers: {
+      "Content-Type": "multipart/form-data"
+    }
+  });
+};
+
+// 兑换商品上下架（状态以关联规则 is_active 为准）
+export const updateRedeemStatus = (params: {
+  id: number | string;
+  isActive: boolean;
+}) => {
+  return http.request("post", baseUrlApiDev("/point/redeem/status"), {
+    params
   });
 };
 
