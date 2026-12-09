@@ -269,6 +269,7 @@
         <el-form-item
           :label="t('monitor.otherReason')"
           :error="singleReasonError"
+          style="margin-top: 16px"
         >
           <el-input
             v-model="singleOtherForm.reasonValue"
@@ -276,7 +277,7 @@
             @input="singleValidateReason"
           />
         </el-form-item>
-        <el-form-item :label="t('monitor.remark')">
+        <el-form-item :label="t('monitor.remark')" style="margin-top: 16px">
           <el-input
             v-model="singleOtherForm.remark"
             :placeholder="t('monitor.remark')"

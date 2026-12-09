@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import { getScoreHistoryList, getDeptTree } from "@/api/pmApi";
-import { Upload } from "@element-plus/icons-vue";
+import {
+  Upload,
+  OfficeBuilding,
+  Calendar,
+  Timer
+} from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 import { exportScoreHistoryToExcel } from "./export";
 import {
@@ -53,57 +58,97 @@ const siteName = ref("");
 // 正在导出对话框
 const messageInfo = ref(null);
 
+// 导出时间选择弹窗
+const dialogVisible = ref(false);
+const yearMode = ref<"all" | "custom">("all");
+const selectedYear = ref<string>(dayjs().format("YYYY"));
+
 //#region 导出逻辑
+// 点击导出：先弹窗选择「全部时间 / 指定年份」
 const handleExport = (data: { label: string }) => {
+  siteName.value = data.label;
+  yearMode.value = "all";
+  selectedYear.value = dayjs().format("YYYY");
+  dialogVisible.value = true;
+};
+
+const confirmExport = () => {
+  if (yearMode.value === "custom" && !selectedYear.value) {
+    ElMessage.warning("请选择年份");
+    return;
+  }
+  dialogVisible.value = false;
+  const year = yearMode.value === "custom" ? selectedYear.value : "";
   messageInfo.value = ElMessage({
     message: "正在导出中...",
     type: "info",
     duration: 0
   });
-  siteName.value = data.label;
-  fetchHistoryList(data.label);
+  fetchHistoryList(siteName.value, year);
 };
 //#endregion
 
 //#region 请求逻辑
-const fetchHistoryList = (site: string) => {
-  const commonInfo = {
-    pageNo: 1,
-    pageSize: 10e4,
-    searchStr: ""
-  };
-  const searchArr = [];
-  searchArr.push(
-    {
-      searchName: "siteName",
-      searchType: "equals",
-      searchValue: `\"${site}\"`
-    },
-    {
-      searchName: "oaDelete",
-      searchType: "equals",
-      searchValue: "0"
-    },
-    {
-      searchName: "show_flag",
-      searchType: "equals",
-      searchValue: 1
-    }
-  );
-  commonInfo.searchStr = JSON.stringify(searchArr);
-  getScoreHistoryList(commonInfo)
-    .then((res: any) => {
-      if (res.code === 200) {
-        formatData(res.data?.records || []);
-      } else {
-        ElMessage.error("获取积分记录失败:" + res?.msg);
-        messageInfo.value?.close();
-      }
-    })
-    .catch(err => {
-      ElMessage.error("获取积分记录失败:" + err.message);
-      messageInfo.value?.close();
+// 后端单页上限 10000，翻页拉全量，避免记录被截断
+const PAGE_SIZE = 10000;
+const fetchAllRecords = async (searchStr: string) => {
+  const all: ScoreRecordRow[] = [];
+  let pageNo = 1;
+  while (true) {
+    const res: any = await getScoreHistoryList({
+      pageNo,
+      pageSize: PAGE_SIZE,
+      searchStr
     });
+    if (res.code !== 200) throw new Error(res.msg || "获取积分记录失败");
+    const records: ScoreRecordRow[] = res.data?.records || [];
+    all.push(...records);
+    const total = res.data?.total || 0;
+    if (all.length >= total || records.length === 0) break;
+    pageNo += 1;
+  }
+  return all;
+};
+
+// 记录的 siteName 是否属于当前基地（后端 siteName 过滤不生效，改为客户端匹配）
+const matchSite = (row: ScoreRecordRow, site: string) => {
+  const s = String(row.siteName ?? "").trim();
+  // 员工无基地时在树里归入「未设置基地」，对应记录 siteName 为空
+  if (site === DEFAULT_SITE_LABEL) return !s;
+  return s === site;
+};
+
+const fetchHistoryList = async (site: string, year: string) => {
+  try {
+    // 服务端只保留可靠的条件：oaDelete / show_flag（+ 年份 like）；
+    // 基地改用客户端过滤，避免 siteName 过滤恒为 0 导致导出为空。
+    const searchArr: any[] = [
+      {
+        searchName: "oaDelete",
+        searchType: "equals",
+        searchValue: "0"
+      },
+      {
+        searchName: "show_flag",
+        searchType: "equals",
+        searchValue: 1
+      }
+    ];
+    // 指定年份：createdAt like "YYYY"（后端仅支持 equals/like，like 可命中日期字符串里的年份）
+    if (year) {
+      searchArr.push({
+        searchName: "createdAt",
+        searchType: "like",
+        searchValue: year
+      });
+    }
+    const all = await fetchAllRecords(JSON.stringify(searchArr));
+    const records = all.filter(row => matchSite(row, site));
+    formatData(records, year);
+  } catch (err: any) {
+    ElMessage.error("获取积分记录失败:" + (err?.message || err));
+    messageInfo.value?.close();
+  }
 };
 //#endregion
 
@@ -126,7 +171,7 @@ const fetchDeptPathMap = async () => {
 // 导出前的数据处理
 // 以「基地在职员工花名册」为基准合并积分记录：0 积分、0 记录的员工同样输出一行，
 // 保证 Excel 人数与左侧员工树人数一致。
-const formatData = async (data: ScoreRecordRow[]) => {
+const formatData = async (data: ScoreRecordRow[], year = "") => {
   const siteEmployees = (props.employees || []).filter(
     emp => (emp?.site || DEFAULT_SITE_LABEL) === siteName.value
   );
@@ -249,6 +294,11 @@ const formatData = async (data: ScoreRecordRow[]) => {
 
     // 积分等以员工档案（员工树同源，实时值）为准，缺失时回退本人最新记录，仍缺失记 0
     const latest = sortDesc(records)[0];
+    // 本次导出范围内（全部时间 / 指定年份）这些记录的积分净变化
+    const pointsDelta = records.reduce(
+      (sum, item) => sum + (Number(item.pointsChange) || 0),
+      0
+    );
     return {
       siteName: emp?.site || DEFAULT_SITE_LABEL,
       department: deptText(emp?.deptId),
@@ -258,6 +308,7 @@ const formatData = async (data: ScoreRecordRow[]) => {
       hireDate: emp?.hireDate ?? latest?.hireDate ?? "",
       lifeTimePoints: emp?.lifeTimePoints ?? latest?.lifeTimePoints ?? 0,
       redeemablePoints: emp?.redeemablePoints ?? latest?.redeemablePoints ?? 0,
+      pointsDelta,
       history: toHistoryText(records)
     };
   });
@@ -292,6 +343,10 @@ const formatData = async (data: ScoreRecordRow[]) => {
       hireDate: latest.hireDate ?? "",
       lifeTimePoints: latest.lifeTimePoints ?? 0,
       redeemablePoints: latest.redeemablePoints ?? 0,
+      pointsDelta: records.reduce(
+        (sum, item) => sum + (Number(item.pointsChange) || 0),
+        0
+      ),
       history: toHistoryText(records)
     });
   });
@@ -301,7 +356,8 @@ const formatData = async (data: ScoreRecordRow[]) => {
 
   await exportScoreHistoryToExcel(
     INCLUDE_UNROSTERED ? [...rows, ...extras] : rows,
-    `${siteName.value}_积分记录_${dayjs().format("YYYY-MM-DD")}.xlsx`
+    `${siteName.value}_积分记录_${year ? `${year}_` : ""}${dayjs().format("YYYY-MM-DD")}.xlsx`,
+    year
   );
   messageInfo.value?.close();
 
@@ -333,5 +389,154 @@ defineExpose({
     >
       <el-button :icon="Upload" size="small" link />
     </el-tooltip>
+
+    <!-- 导出时间选择 -->
+    <el-dialog
+      v-model="dialogVisible"
+      title="导出积分记录"
+      width="min(92vw, 440px)"
+      append-to-body
+      class="score-export-dialog"
+    >
+      <!-- 基地信息 -->
+      <div class="export-base">
+        <el-icon class="base-icon"><OfficeBuilding /></el-icon>
+        <div class="base-info">
+          <div class="base-label">基地</div>
+          <div class="base-name">{{ siteName }}</div>
+        </div>
+      </div>
+
+      <div class="section-label">时间范围</div>
+      <div class="export-mode">
+        <div
+          class="mode-card"
+          :class="{ 'is-active': yearMode === 'all' }"
+          @click="yearMode = 'all'"
+        >
+          <el-icon class="mode-icon"><Calendar /></el-icon>
+          <span>全部时间</span>
+        </div>
+        <div
+          class="mode-card"
+          :class="{ 'is-active': yearMode === 'custom' }"
+          @click="yearMode = 'custom'"
+        >
+          <el-icon class="mode-icon"><Timer /></el-icon>
+          <span>指定年份</span>
+        </div>
+      </div>
+
+      <div v-if="yearMode === 'custom'" class="export-year">
+        <el-date-picker
+          v-model="selectedYear"
+          type="year"
+          value-format="YYYY"
+          placeholder="请选择年份"
+          style="width: 100%"
+        />
+      </div>
+
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" :icon="Upload" @click="confirmExport">
+          导出
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
+
+<style scoped>
+/* 基地信息卡片 */
+.export-base {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 14px 16px;
+  margin-bottom: 20px;
+  background: linear-gradient(135deg, #eef4ff, #f7f9ff);
+  border: 1px solid #e2ebff;
+  border-radius: 12px;
+}
+
+.base-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 20px;
+  color: #2563eb;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgb(37 99 235 / 12%);
+}
+
+.base-info {
+  min-width: 0;
+}
+
+.base-label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.base-name {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #1f2937;
+  word-break: break-all;
+}
+
+.section-label {
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #606266;
+}
+
+/* 时间范围：两个可点击卡片 */
+.export-mode {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.mode-card {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4b5563;
+  cursor: pointer;
+  background: #fafbfc;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  transition: all 0.2s ease;
+}
+
+.mode-card:hover {
+  color: #2563eb;
+  border-color: #93c5fd;
+}
+
+.mode-card.is-active {
+  color: #2563eb;
+  background: #eff6ff;
+  border-color: #2563eb;
+  box-shadow: 0 2px 8px rgb(37 99 235 / 15%);
+}
+
+.mode-icon {
+  font-size: 16px;
+}
+
+.export-year {
+  margin-top: 16px;
+}
+</style>

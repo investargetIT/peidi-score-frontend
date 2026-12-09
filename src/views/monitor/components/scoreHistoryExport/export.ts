@@ -14,6 +14,7 @@ export interface ScoreRecord {
   hireDate: string; // 入职日期
   lifeTimePoints: number; // 累计积分
   redeemablePoints: number; // 可用积分
+  pointsDelta: number; // 本次导出范围内（全部时间/指定年份）的积分净变化
   history: string; // 积分历史（多行文本）
 }
 
@@ -29,7 +30,8 @@ export const ROW_HEIGHT = 50;
  */
 export const exportScoreHistoryToExcel = async (
   data: ScoreRecord[],
-  fileName?: string
+  fileName?: string,
+  year?: string
 ) => {
   try {
     const workbook = new ExcelJS.Workbook();
@@ -37,6 +39,9 @@ export const exportScoreHistoryToExcel = async (
 
     // 全表默认行高 50
     worksheet.properties.defaultRowHeight = ROW_HEIGHT;
+
+    // 积分变化列表头：指定年份则显示「YYYY年积分变化」，否则「积分变化」
+    const deltaHeader = year ? `${year}年积分变化` : "积分变化";
 
     // 设置列宽
     worksheet.columns = [
@@ -48,6 +53,7 @@ export const exportScoreHistoryToExcel = async (
       { header: "入职日期", key: "hireDate", width: 15 },
       { header: "长期积分", key: "lifeTimePoints", width: 12 },
       { header: "可兑换积分", key: "redeemablePoints", width: 12 },
+      { header: deltaHeader, key: "pointsDelta", width: 14 },
       { header: "积分历史", key: "history", width: 80 }
     ];
 
@@ -73,7 +79,7 @@ export const exportScoreHistoryToExcel = async (
     // 启用自动筛选（包含所有列）
     worksheet.autoFilter = {
       from: { row: 1, column: 1 },
-      to: { row: 1, column: 9 }
+      to: { row: 1, column: 10 }
     };
 
     // 添加数据行
@@ -90,6 +96,7 @@ export const exportScoreHistoryToExcel = async (
         hireDate: item.hireDate,
         lifeTimePoints: item.lifeTimePoints,
         redeemablePoints: item.redeemablePoints,
+        pointsDelta: item.pointsDelta,
         history: item.history
       };
 

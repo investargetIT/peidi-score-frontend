@@ -150,6 +150,9 @@ const fetchHistoryList = () => {
     }
   );
   commonInfo.searchStr = JSON.stringify(searchArr);
+  commonInfo.sortStr = JSON.stringify([
+    { sortName: "createdAt", sortType: "desc" }
+  ]);
   getScoreHistoryList(commonInfo).then(res => {
     // 为每个产品添加默认状态
     const products = res.data.records.map(product => ({
@@ -203,8 +206,6 @@ const handleRollback = row => {
 </script>
 
 <style scoped>
-
-
 /* ===== 移动端适配 ===== */
 @media screen and (width <= 768px) {
   .exchange-history-card {
