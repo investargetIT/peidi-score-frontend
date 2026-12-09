@@ -3,7 +3,7 @@ import { ref } from "vue";
 import { ElMessage } from "element-plus";
 import ExcelJS from "exceljs";
 import dayjs from "dayjs";
-import { storageLocal } from "@pureadmin/utils";
+import { resolveUserSite } from "@/utils/site";
 import { getParentDepartmentByUser, getDepartmentDetail } from "@/api/user";
 import { getRecordPage } from "@/api/pmApi";
 import { useI18n } from "vue-i18n";
@@ -26,11 +26,21 @@ interface ExchangeItem {
 
 const loading = ref(false);
 const exchangeList = ref<ExchangeItem[]>([]);
+// 当前管理员所属基地 id（导出与部门拆分口径都按它）
+const mySiteId = ref("");
 
-const fetchRecordPage = () => {
+const fetchRecordPage = async () => {
+  // 按当前管理员所属基地导出，避免导出其他基地的兑换记录（dataSource 按用户所属基地过滤）
+  const site = await resolveUserSite();
+  mySiteId.value = site?.id || "";
+  if (!site) {
+    exchangeList.value = [];
+    return;
+  }
   return getRecordPage({
     pageNo: 1,
     pageSize: 9999,
+    dataSource: site.id,
     searchStr: JSON.stringify([
       {
         searchName: "pointTypeId",
@@ -59,6 +69,11 @@ const handleExport = async () => {
   loading.value = true;
   // 先获取最新数据
   await fetchRecordPage();
+  if (!mySiteId.value) {
+    ElMessage.warning(t("redeemMonitor.siteNotFound"));
+    loading.value = false;
+    return;
+  }
 
   // 等待格式化数据完成
   const formattedData = await formatData();
@@ -206,7 +221,8 @@ const handleExport = async () => {
 
 // 格式化数据
 const formatData = async () => {
-  const site = (storageLocal().getItem("dataSource") as any)?.dataSource;
+  // 只有杭州佩蒂（基地 id 3）才按部门拆分人员明细
+  const site = mySiteId.value;
 
   // 如果不是杭州佩蒂站点，直接返回原数据
   if (site !== "3") {

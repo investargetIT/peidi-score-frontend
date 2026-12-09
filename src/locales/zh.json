@@ -198,11 +198,16 @@
     "stock": "库存",
     "pointsInsufficientTip": "积分不足，还差 {diff} 分",
     "processing": "兑换中...",
-    "loading": "加载中..."
+    "loading": "加载中...",
+    "mySite": "所属基地",
+    "siteNotFound": "未获取到您所属的基地，暂无法展示可兑换商品，请联系管理员维护基地信息。",
+    "noGoodsForSite": "您所属的基地暂无可兑换商品"
   },
   "redeemMonitor": {
     "title": "兑换历史",
     "titleTip": "这里展示员工提交的积分兑换申请记录，可按姓名、状态筛选；待审核的兑换可单条或批量通过 / 驳回。",
+    "mySite": "所属基地",
+    "siteNotFound": "未获取到您所属的基地，暂无法查看兑换记录，请联系管理员维护基地信息。",
     "longTermShort": "长期",
     "redeemableShort": "可兑换",
     "userName": "兑换人",
@@ -266,6 +271,10 @@
     "categoryPlaceholder": "请输入类目",
     "pointsChange": "所需积分",
     "dataSource": "基地ID",
+    "baseSite": "基地",
+    "baseSitePlaceholder": "请选择基地",
+    "baseSiteRequired": "请选择基地",
+    "siteNotFound": "未获取到您所属的基地，暂无法维护兑换商品，请联系管理员维护基地信息。",
     "startTime": "兑换开始时间",
     "endTime": "兑换结束时间",
     "timePlaceholder": "不选表示不限",

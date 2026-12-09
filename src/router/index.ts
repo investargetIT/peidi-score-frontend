@@ -31,6 +31,7 @@ import {
   multipleTabsKey
 } from "@/utils/auth";
 import { UNLOGIN_URL_KEY, loginWithRememberedCreds } from "@/utils/portalLogin";
+import { canAccessRedeem } from "@/utils/permissionSettings";
 import i18n from "@/plugins/i18n";
 const { t } = i18n.global;
 
@@ -137,31 +138,33 @@ const routes = [
         }
       }
     ]
+  },
+  {
+    path: "/redeem",
+    name: "RedeemLayout",
+    redirect: "/redeem/index",
+    component: Layout,
+    meta: {
+      icon: "ri:gift-2-line",
+      title: t("menu.redeem"),
+      rank: 3,
+      // 菜单显隐由动态路由按白名单控制（见 router/utils.ts 的 canAccessRedeem），
+      // 这里固定隐藏，避免与动态路由重复出菜单；直接访问 /redeem 由路由守卫拦截。
+      showLink: false
+    },
+    children: [
+      {
+        path: "/redeem/index",
+        name: "redeem",
+        component: () => import("@/views/redeem/index.vue"),
+        meta: {
+          title: t("menu.redeem"),
+          showParent: false,
+          icon: "ri:gift-2-line"
+        }
+      }
+    ]
   }
-  // {
-  //   path: "/redeem",
-  //   name: "RedeemLayout",
-  //   redirect: "/redeem/index",
-  //   component: Layout,
-  //   meta: {
-  //     icon: "ri:gift-2-line",
-  //     title: t("menu.redeem"),
-  //     rank: 3,
-  //     showLink: process.env.NODE_ENV === "development"
-  //   },
-  //   children: [
-  //     {
-  //       path: "/redeem/index",
-  //       name: "redeem",
-  //       component: () => import("@/views/redeem/index.vue"),
-  //       meta: {
-  //         title: t("menu.redeem"),
-  //         showParent: false,
-  //         icon: "ri:gift-2-line"
-  //       }
-  //     }
-  //   ]
-  // },
   // {
   //   path: "/task",
   //   name: "TaskLayout",
@@ -324,6 +327,12 @@ router.beforeEach((to: ToRouteType, _from, next) => {
     whiteList.includes(to.fullPath) ? next(_from.fullPath) : next();
   }
   if (Cookies.get(multipleTabsKey) && userInfo) {
+    // 「积分兑换」白名单控制：非白名单用户即使手动输入地址也进不去
+    if (to.path.startsWith("/redeem") && !canAccessRedeem()) {
+      NProgress.done();
+      next({ path: "/error/403" });
+      return;
+    }
     // 无权限跳转403页面
     if (to.meta?.roles && !isOneOfArray(to.meta?.roles, userInfo?.roles)) {
       next({ path: "/error/403" });

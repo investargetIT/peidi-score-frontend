@@ -13,7 +13,6 @@ import {
   cloneDeep,
   isAllEmpty,
   intersection,
-  storageLocal,
   isIncludeAllChildren
 } from "@pureadmin/utils";
 import { getConfig } from "@/config";
@@ -32,8 +31,7 @@ const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
 
 // 动态路由
 import { getAsyncRoutes } from "@/api/routes";
-import { hasPermission } from "../utils/permissionSettings";
-import dayjs from "dayjs";
+import { canAccessRedeem } from "@/utils/permissionSettings";
 
 function handRank(routeInfo: any) {
   const { name, path, parentId, meta } = routeInfo;
@@ -330,8 +328,8 @@ function initRouter() {
       }
     ];
 
-    const userId = storageLocal().getItem("dataSource")?.id;
-    if (dayjs().isBefore("2026-01-26 00:00:00")) {
+    // 「积分兑换」只对白名单开放（人员名单见 utils/permissionSettings 的 REDEEM_USER_IDS）
+    if (canAccessRedeem()) {
       temp.push({
         path: "/redeem",
         name: "RedeemLayout",

@@ -1,17 +1,13 @@
 // 权限设置相关的工具函数
+import { storageLocal } from "@pureadmin/utils";
 
-// 开发人员 id
-const DEV_USER_IDS = [
-  // 杨世豪
-  "1926449443739601629",
-  // 沈皓钰
-  "1926449443739600965",
-  // 王家琦
-  "1887377779519434753",
-  // 张思宇
-  "1850741012504838145",
-  // Summer
-  "1846392647319093250"
+/**
+ * 「积分兑换」白名单（userId = 登录后 `dataSource.id`，不是钉钉 userId）。
+ * 增删可访问人员只改这个数组：加一行 `"id", // 姓名` 即可，路由与菜单会自动跟随。
+ */
+export const REDEEM_USER_IDS = [
+  "1926449443739600965", // 沈皓钰
+  "1926449443739601629" // 杨世豪
 ];
 
 /**
@@ -20,21 +16,7 @@ const DEV_USER_IDS = [
  */
 export const permissionSettings = {
   // 积分兑换
-  redeem: [
-    ...DEV_USER_IDS,
-    // 陈振标
-    "1926449443739598857",
-    // 黄琳艳 Selina
-    "1926449443739598850",
-    // 徐小洁
-    "1874737276248436737",
-    // 刘奇
-    "1874006041985331202",
-    // 周霖红
-    "1926449443739598909",
-    // 廖丽萍 Lucy
-    "1869688287188811777"
-  ]
+  redeem: REDEEM_USER_IDS
 };
 
 /**
@@ -51,3 +33,24 @@ export function hasPermission(userId: string, module: string): boolean {
   }
   return modulePermissions.includes(userId);
 }
+
+/** 当前登录用户 id（登录缓存 `dataSource.id`） */
+export const getCurrentUserId = (): string => {
+  try {
+    const user = storageLocal().getItem("dataSource") as any;
+    return user?.id != null ? String(user.id) : "";
+  } catch {
+    return "";
+  }
+};
+
+/** 当前登录用户是否拥有某个模块的权限（同步，供路由/菜单使用） */
+export const hasModulePermission = (module: string): boolean =>
+  hasPermission(getCurrentUserId(), module);
+
+/**
+ * 侧边栏「积分兑换」是否可见 / 可访问。
+ * 开发环境默认放开，方便本地联调；线上只认白名单。
+ */
+export const canAccessRedeem = (): boolean =>
+  process.env.NODE_ENV === "development" || hasModulePermission("redeem");

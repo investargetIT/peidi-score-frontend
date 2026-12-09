@@ -7,23 +7,33 @@
       <div class="bar-tip">{{ t("redeemMonitor.titleTip") }}</div>
     </div>
 
+    <!-- 当前所属基地：兑换历史固定只看本基地 -->
+    <div v-if="mySite?.siteName" class="my-site-bar">
+      <span class="my-site-label">{{ t("redeemMonitor.mySite") }}</span>
+      <el-tag effect="plain" round>{{ mySite.siteName }}</el-tag>
+    </div>
+
     <!-- 筛选 + 批量操作 工具栏 -->
     <div class="filter-bar">
       <el-form :model="searchForm" inline class="filter-form">
-        <el-form-item :label="t('redeemMonitor.userName')" prop="userName">
+        <el-form-item
+          class="filter-item"
+          :label="t('redeemMonitor.userName')"
+          prop="userName"
+        >
           <el-input
-            style="width: 240px"
             v-model="searchForm.userName"
             clearable
             :placeholder="t('redeemMonitor.pleaseEnterUserName')"
+            @keyup.enter="handleSearch"
           />
         </el-form-item>
         <el-form-item
+          class="filter-item"
           :label="t('redeemMonitor.redeemStatus')"
           prop="redeemReview"
         >
           <el-select
-            style="width: 240px"
             v-model="searchForm.redeemReview"
             clearable
             :placeholder="t('redeemMonitor.pleaseSelectStatus')"
@@ -33,7 +43,7 @@
           </el-select>
         </el-form-item>
 
-        <el-form-item>
+        <el-form-item class="filter-item filter-item-actions">
           <el-button type="primary" @click="handleSearch">
             {{ t("redeemMonitor.query") }}
           </el-button>
@@ -238,14 +248,14 @@
 </template>
 
 <script lang="ts" setup>
-import { onMounted, reactive, ref, watch } from "vue";
+import { computed, onMounted, reactive, ref, watch } from "vue";
 import { getRecordPage, updateRecord } from "@/api/pmApi";
 import dayjs from "dayjs";
 import { ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import Avatar from "@/assets/user.jpg";
-import { storageLocal } from "@pureadmin/utils";
+import { resolveUserSite } from "@/utils/site";
 import ExHistoryExport from "./components/exHistoryExport.vue";
 
 const { t } = useI18n();
@@ -346,17 +356,11 @@ const handleSearch = () => {
   fetchRecordPage();
 };
 const handleSearchStr = () => {
-  const dataSource = (storageLocal().getItem("dataSource") as any)?.dataSource;
   const searchStr = [
     {
       searchName: "pointTypeId",
       searchType: "equals",
       searchValue: '"97"'
-    },
-    {
-      searchName: "dataSource",
-      searchType: "equals",
-      searchValue: `"${dataSource}"`
     }
   ];
   if (searchForm.userName) {
@@ -375,6 +379,10 @@ const handleSearchStr = () => {
   }
   return JSON.stringify(searchStr);
 };
+
+// 当前管理员所属基地：兑换历史只展示本基地员工的兑换记录（不可切换）
+const mySite = ref<{ id: string; siteName: string } | null>(null);
+const mySiteId = computed(() => mySite.value?.id || "");
 // 重置搜索
 const handleReset = () => {
   searchForm.userName = "";
@@ -386,9 +394,16 @@ const handleReset = () => {
 //#region 请求逻辑
 // 获取兑换记录
 const fetchRecordPage = () => {
+  // 没有归属基地时不发请求，避免拉到全部基地的兑换记录
+  if (mySiteId.value === "") {
+    exchangeList.value = [];
+    pagination.total = 0;
+    return;
+  }
   getRecordPage({
     pageNo: pagination.pageNo,
     pageSize: pagination.pageSize,
+    dataSource: mySiteId.value,
     searchStr: handleSearchStr(),
     sortStr: JSON.stringify([{ sortName: "createdAt", sortType: "desc" }])
   })
@@ -440,7 +455,12 @@ const fetchUpdateRecord = (data: any) => {
 };
 //#endregion
 
-onMounted(() => {
+onMounted(async () => {
+  // 先确定当前管理员所属基地，再按基地拉取兑换记录
+  mySite.value = await resolveUserSite();
+  if (!mySite.value) {
+    ElMessage.warning(t("redeemMonitor.siteNotFound"));
+  }
   fetchRecordPage();
 });
 
@@ -556,20 +576,38 @@ const handleBatchPass = () => {
     margin-right: 0;
   }
 
+  /* 窄屏标签紧凑左对齐，避免标签宽度把搜索框挤没 */
+  .filter-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    width: auto !important;
+    padding: 0 0 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #606266;
+  }
+
   .filter-form :deep(.el-form-item__content) {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     width: 100%;
+    margin-left: 0 !important;
   }
 
   .filter-form :deep(.el-input),
   .filter-form :deep(.el-select) {
     width: 100% !important;
+    min-width: 0;
+  }
+
+  /* 查询/重置等分一行 */
+  .filter-item-actions :deep(.el-form-item__content) {
+    flex-wrap: nowrap;
   }
 
   .filter-form :deep(.el-button) {
     flex: 1;
+    min-width: 0;
     margin-left: 0;
   }
 
@@ -602,6 +640,50 @@ const handleBatchPass = () => {
   }
 }
 
+/*
+ * 中等宽度（侧边栏展开等）：筛选项按比例收缩，
+ * 避免固定 240px 把搜索框/状态下拉挤成半截或撑出工具栏。
+ * ≤768px 由上方媒体查询接管为纵向单列。
+ */
+@media screen and (width > 768px) {
+  .filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .filter-form .filter-item {
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 280px;
+    margin-right: 0;
+  }
+
+  .filter-form .filter-item :deep(.el-form-item__label) {
+    flex: 0 0 auto;
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+
+  .filter-form .filter-item :deep(.el-form-item__content) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .filter-form .filter-item :deep(.el-input),
+  .filter-form .filter-item :deep(.el-select) {
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  .filter-form .filter-item-actions {
+    flex: 0 0 auto;
+    max-width: none;
+    margin-right: 0;
+  }
+}
+
 .exchange-history-card {
   padding: 32px 32px 24px;
   background: #fff;
@@ -629,6 +711,20 @@ const handleBatchPass = () => {
   font-size: 14px;
   line-height: 1.6;
   color: #606266;
+}
+
+/* 当前所属基地提示条 */
+.my-site-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.my-site-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #0a0a0a;
 }
 
 /* 筛选 + 批量操作 工具栏 */

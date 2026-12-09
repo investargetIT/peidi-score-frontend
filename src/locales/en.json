@@ -198,11 +198,16 @@
     "stock": "Stock",
     "pointsInsufficientTip": "Not enough points, {diff} more needed",
     "processing": "Processing...",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "mySite": "My site",
+    "siteNotFound": "Your site could not be determined, so redeemable products cannot be shown. Please ask an administrator to update your site info.",
+    "noGoodsForSite": "No redeemable products for your site yet"
   },
   "redeemMonitor": {
     "title": "Redeem History",
     "titleTip": "Here you can see all employee point-redemption requests. Filter by name or status, and approve / reject pending ones individually or in batch.",
+    "mySite": "My site",
+    "siteNotFound": "Your site could not be determined, so redemption records cannot be shown. Please ask an administrator to update your site info.",
     "longTermShort": "Long",
     "redeemableShort": "Redeem",
     "userName": "User Name",
@@ -266,6 +271,10 @@
     "categoryPlaceholder": "Enter category",
     "pointsChange": "Points",
     "dataSource": "Site ID",
+    "baseSite": "Site",
+    "baseSitePlaceholder": "Select site",
+    "baseSiteRequired": "Please select a site",
+    "siteNotFound": "Your site could not be determined, so redeem products cannot be managed. Please ask an administrator to update your site info.",
     "startTime": "Start Time",
     "endTime": "End Time",
     "timePlaceholder": "Empty means unlimited",

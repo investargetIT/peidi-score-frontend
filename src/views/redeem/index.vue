@@ -10,6 +10,7 @@ import {
 } from "@/api/pmApi.js";
 import { message } from "@/utils/message";
 import { storageLocal } from "@pureadmin/utils";
+import { resolveUserSite } from "@/utils/site";
 import { ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { isInRedeemTime, getRedeemTimeState } from "./utils";
@@ -23,6 +24,9 @@ const activeName = ref("");
 const sourceTabs = ref<any>([]);
 // 只看可兑换（未售罄且在兑换时间内）
 const onlyRedeemable = ref(false);
+
+// 当前登录用户所属基地：{ id, siteName }。id 即商品 dataSource，拿不到则只展示空态
+const mySite = ref<{ id: string; siteName: string } | null>(null);
 
 // 首次加载 loading（骨架屏） + 兑换中的按钮 loading
 const pageLoading = ref(false);
@@ -42,19 +46,26 @@ const handleClick = (tab: TabsPaneContext, event: Event) => {
 //#region 请求逻辑
 // 获取兑换列表（分页接口，这里一次取全量后按类目分组）
 const fetchExchangeList = () => {
-  const site = (storageLocal().getItem("dataSource") as any)?.dataSource || "";
+  const siteId = mySite.value?.id || "";
+  // 没有归属基地时不请求全量，避免把别的基地商品展示给用户
+  if (!siteId) {
+    sourceData.value = {};
+    sourceTabs.value = [];
+    activeName.value = "";
+    return Promise.resolve();
+  }
   return getExchangeList({
     pageNo: 1,
     pageSize: 9999,
-    dataSource: site || undefined
+    dataSource: siteId
   })
     .then((res: any) => {
       if (res.code === 200) {
         const records: getExchangeListItem[] = res.data?.records || [];
-        // 基地过滤（服务端已按 dataSource 过滤，这里兜底）
-        const filteredData = site
-          ? records.filter(item => item.dataSource == site)
-          : records;
+        // 再按基地严格过滤一遍：服务端已按 dataSource 过滤，这里兜底，防止参数失效时串基地
+        const filteredData = records.filter(
+          item => String(item.dataSource) === siteId
+        );
 
         // 遍历数据，根据category分类
         const temp: Record<string, getExchangeListItem[]> = {};
@@ -176,6 +187,11 @@ const handleRedeem = (item: getExchangeListItem) => {
 onMounted(async () => {
   pageLoading.value = true;
   try {
+    // 先定位当前用户所属基地，再按基地拉取可兑换商品
+    mySite.value = await resolveUserSite();
+    if (!mySite.value) {
+      message(t("redeem.siteNotFound"), { type: "warning" });
+    }
     await Promise.all([fetchUserInfo(), fetchExchangeList()]);
   } finally {
     pageLoading.value = false;
@@ -220,33 +236,50 @@ onMounted(async () => {
       </template>
     </el-skeleton>
 
-    <el-tabs
-      v-else
-      v-model="activeName"
-      type="card"
-      @tab-click="handleClick"
-      class="peidi-el-tabs-modern-tabs"
-    >
-      <el-tab-pane
-        v-if="sourceTabs.length > 0"
-        v-for="category in sourceTabs"
-        :label="category"
-        :name="category"
+    <!-- 拿不到所属基地：不展示任何基地的商品，给出明确提示 -->
+    <el-empty
+      v-else-if="!mySite"
+      :description="t('redeem.siteNotFound')"
+      class="site-empty"
+    />
+
+    <template v-else>
+      <!-- 当前所属基地：只展示该基地可兑换的商品 -->
+      <div v-if="mySite.siteName" class="my-site-bar">
+        <span class="my-site-label">{{ t("redeem.mySite") }}</span>
+        <el-tag effect="plain" round>{{ mySite.siteName }}</el-tag>
+      </div>
+
+      <el-tabs
+        v-model="activeName"
+        type="card"
+        @tab-click="handleClick"
+        class="peidi-el-tabs-modern-tabs"
       >
-        <CardList
-          :source="source"
-          :redeemablePoints="points[1]"
-          :handleRedeem="handleRedeem"
-          :redeemingId="redeemingId"
-        />
-      </el-tab-pane>
-    </el-tabs>
+        <el-tab-pane
+          v-if="sourceTabs.length > 0"
+          v-for="category in sourceTabs"
+          :label="category"
+          :name="category"
+        >
+          <CardList
+            :source="source"
+            :redeemablePoints="points[1]"
+            :handleRedeem="handleRedeem"
+            :redeemingId="redeemingId"
+          />
+        </el-tab-pane>
+      </el-tabs>
+
+      <el-empty
+        v-if="sourceTabs.length === 0"
+        :description="t('redeem.noGoodsForSite')"
+      />
+    </template>
   </div>
 </template>
 
 <style lang="scss" scoped>
-
-
 @media (width <= 768px) {
   .skeleton-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -256,6 +289,24 @@ onMounted(async () => {
   .skeleton-img {
     height: 130px;
   }
+}
+
+/* 当前所属基地提示条 */
+.my-site-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.my-site-label {
+  font-size: 14px;
+  font-weight: 500;
+  color: #0a0a0a;
+}
+
+.site-empty {
+  padding: 40px 0;
 }
 
 .only-redeemable {

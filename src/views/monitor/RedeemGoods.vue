@@ -10,25 +10,38 @@
     <!-- 筛选 + 操作工具栏 -->
     <div class="filter-bar">
       <el-form :model="searchForm" inline class="filter-form">
-        <el-form-item :label="t('redeemManage.title')">
+        <el-form-item class="filter-item" :label="t('redeemManage.title')">
           <el-input
             v-model="searchForm.keyword"
             clearable
             :placeholder="t('redeemManage.titlePlaceholder')"
-            style="width: 200px"
             @keyup.enter="handleSearch"
           />
         </el-form-item>
-        <el-form-item :label="t('redeemManage.category')">
+        <el-form-item class="filter-item" :label="t('redeemManage.category')">
           <el-input
             v-model="searchForm.category"
             clearable
             :placeholder="t('redeemManage.categoryPlaceholder')"
-            style="width: 150px"
             @keyup.enter="handleSearch"
           />
         </el-form-item>
-        <el-form-item>
+        <el-form-item class="filter-item" :label="t('redeemManage.baseSite')">
+          <el-select
+            v-model="searchForm.dataSource"
+            disabled
+            :placeholder="t('redeemManage.baseSitePlaceholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="site in siteList"
+              :key="site.id"
+              :label="site.siteName"
+              :value="Number(site.id)"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item class="filter-item filter-item-actions">
           <el-button type="primary" :icon="Search" @click="handleSearch">
             {{ t("redeemManage.query") }}
           </el-button>
@@ -81,6 +94,15 @@
         :label="t('redeemManage.category')"
         width="120"
       />
+      <el-table-column
+        :label="t('redeemManage.baseSite')"
+        min-width="180"
+        show-overflow-tooltip
+      >
+        <template #default="scope">
+          {{ siteName(scope.row.dataSource) }}
+        </template>
+      </el-table-column>
       <el-table-column :label="t('redeemManage.pointsChange')" width="120">
         <template #default="scope">
           <span class="points">{{ Math.abs(scope.row.pointsChange) }}</span>
@@ -189,6 +211,22 @@
             :placeholder="t('redeemManage.categoryPlaceholder')"
             maxlength="30"
           />
+        </el-form-item>
+        <el-form-item :label="t('redeemManage.baseSite')" required>
+          <!-- 基地固定为登录账号所属基地：不允许跨基地维护商品 -->
+          <el-select
+            v-model="form.dataSource"
+            disabled
+            :placeholder="t('redeemManage.baseSitePlaceholder')"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="site in siteList"
+              :key="site.id"
+              :label="site.siteName"
+              :value="Number(site.id)"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item :label="t('redeemManage.pointsChange')" required>
           <el-input-number
@@ -300,6 +338,7 @@ import {
   updateRedeemGoods,
   updateRedeemStatus
 } from "@/api/pmApi";
+import { fetchSiteList, resolveUserSite } from "@/utils/site";
 
 const { t } = useI18n();
 
@@ -308,6 +347,30 @@ const IMAGE_BASE_URL =
 
 const goodsList = ref<any[]>([]);
 const loading = ref(false);
+
+// 基地枚举（GET /user/site）：[{ id, siteName }]，id 即商品 dataSource
+const siteList = ref<Array<{ id: string; siteName: string }>>([]);
+
+// 当前登录账号所属基地：列表与新增/编辑都锁定在该基地，不允许跨基地维护
+const mySite = ref<{ id: string; siteName: string } | null>(null);
+
+// dataSource（基地 id）→ 基地名称
+const siteName = (id?: number | string | null) => {
+  if (id == null || id === "") return "-";
+  const hit = siteList.value.find(item => String(item.id) === String(id));
+  return hit?.siteName || String(id);
+};
+
+const loadSiteContext = async () => {
+  const [sites, site] = await Promise.all([fetchSiteList(), resolveUserSite()]);
+  siteList.value = sites;
+  mySite.value = site;
+  // 默认（且固定）筛选为登录账号所在基地
+  searchForm.dataSource = site ? Number(site.id) : null;
+  if (!site) {
+    ElMessage.warning(t("redeemManage.siteNotFound"));
+  }
+};
 
 // 分页（记住用户选择的每页条数，默认 10）
 const PAGE_SIZE_KEY = "redeemGoodsPageSize";
@@ -321,7 +384,8 @@ const pagination = reactive({
 // 搜索条件
 const searchForm = reactive({
   keyword: "",
-  category: ""
+  category: "",
+  dataSource: null as number | null
 });
 
 const dialogVisible = ref(false);
@@ -344,8 +408,7 @@ const form = reactive({
   endTime: ""
 });
 
-// 新增商品默认基地固定为 3（不在弹窗中展示）
-const DEFAULT_DATA_SOURCE = 3;
+// 新增/编辑商品的基地固定为登录账号所属基地（见 loadSiteContext）
 
 // 图片地址：后端可能直接返回带签名的完整 URL，http(s) 开头原样使用
 const imgUrl = (path?: string) => {
@@ -378,7 +441,7 @@ const previewSrc = computed(() => {
   return existingImageUrl.value ? imgUrl(existingImageUrl.value) : "";
 });
 
-// 组装查询参数
+// 组装查询参数：始终带登录账号所属基地，服务端只返回本基地商品
 const buildParams = () => {
   const params: any = {
     pageNo: pagination.pageNo,
@@ -386,16 +449,33 @@ const buildParams = () => {
   };
   if (searchForm.keyword) params.keyword = searchForm.keyword.trim();
   if (searchForm.category) params.category = searchForm.category.trim();
+  const siteId = mySite.value?.id ?? searchForm.dataSource;
+  if (siteId != null && siteId !== "") params.dataSource = Number(siteId);
   return params;
 };
 
 const fetchGoods = () => {
+  // 未拿到登录账号所属基地：不请求全量，避免把其他基地商品展示出来
+  if (!mySite.value) {
+    goodsList.value = [];
+    pagination.total = 0;
+    return;
+  }
   loading.value = true;
   getExchangeList(buildParams())
     .then((res: any) => {
       if (res.code === 200) {
-        goodsList.value = res.data?.records || [];
-        pagination.total = res.data?.total || 0;
+        const records: any[] = res.data?.records || [];
+        const siteId = String(mySite.value.id);
+        // 兜底：服务端 dataSource 过滤失效时，仍只保留本基地商品
+        goodsList.value = records.filter(
+          (item: any) => String(item.dataSource) === siteId
+        );
+        // 服务端已按基地过滤 → 用它给的 total 才能正确翻页；若被客户端剔除过，退回当前页条数
+        pagination.total =
+          records.length === goodsList.value.length
+            ? res.data?.total || 0
+            : goodsList.value.length;
       } else {
         ElMessage.error(res.msg || t("redeemManage.fetchGoodsFailed"));
       }
@@ -416,6 +496,8 @@ const handleSearch = () => {
 const handleReset = () => {
   searchForm.keyword = "";
   searchForm.category = "";
+  // 基地筛选不可改，重置时保持登录账号所属基地
+  searchForm.dataSource = mySite.value ? Number(mySite.value.id) : null;
   pagination.pageNo = 1;
   fetchGoods();
 };
@@ -437,7 +519,7 @@ const resetForm = () => {
   form.title = "";
   form.category = "";
   form.pointsChange = 1;
-  form.dataSource = DEFAULT_DATA_SOURCE;
+  form.dataSource = mySite.value ? Number(mySite.value.id) : null;
   form.cnt = null;
   form.startTime = "";
   form.endTime = "";
@@ -461,8 +543,12 @@ const openEdit = (row: any) => {
   form.title = row.title || "";
   form.category = row.category || "";
   form.pointsChange = Math.abs(Number(row.pointsChange) || 0) || 1;
-  form.dataSource =
-    row.dataSource != null ? Number(row.dataSource) : DEFAULT_DATA_SOURCE;
+  // 基地固定为登录账号所属基地；列表已按基地过滤，这里不再回填其他基地
+  form.dataSource = mySite.value
+    ? Number(mySite.value.id)
+    : row.dataSource != null
+      ? Number(row.dataSource)
+      : null;
   form.startTime = row.startTime || "";
   form.endTime = row.endTime || "";
   // 不回填签名 URL 到路径输入，编辑时不改图片则让后端沿用原图
@@ -483,6 +569,10 @@ const handleFileChange = (uploadFile: any) => {
 const submit = () => {
   if (!form.title?.trim()) {
     ElMessage.warning(t("redeemManage.titleRequired"));
+    return;
+  }
+  if (form.dataSource == null) {
+    ElMessage.warning(t("redeemManage.baseSiteRequired"));
     return;
   }
   if (!form.pointsChange || form.pointsChange <= 0) {
@@ -598,12 +688,14 @@ const toggleStatus = (row: any) => {
     .catch(() => {});
 };
 
-onMounted(fetchGoods);
+onMounted(async () => {
+  // 先确定登录账号所属基地（列表与新增/编辑都锁定在该基地），再拉商品
+  await loadSiteContext();
+  fetchGoods();
+});
 </script>
 
 <style scoped>
-
-
 @media screen and (width <= 768px) {
   .exchange-history-card {
     padding: 16px 12px 12px;
@@ -640,25 +732,110 @@ onMounted(fetchGoods);
     margin-right: 0;
   }
 
+  /* 窄屏时标签与输入框更紧凑，避免标签宽度把控件挤得很小 */
+  .filter-form :deep(.el-form-item__label) {
+    justify-content: flex-start;
+    width: auto !important;
+    padding: 0 0 2px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #606266;
+  }
+
   .filter-form :deep(.el-form-item__content) {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
     width: 100%;
+    margin-left: 0 !important;
   }
 
   .filter-form :deep(.el-input),
-  .filter-form :deep(.el-input-number) {
+  .filter-form :deep(.el-input-number),
+  .filter-form :deep(.el-select) {
     width: 100% !important;
+    min-width: 0;
+  }
+
+  /* 查询/重置按钮等分一行，避免窄屏下错位 */
+  .filter-item-actions :deep(.el-form-item__content) {
+    flex-wrap: nowrap;
+  }
+
+  .filter-item-actions :deep(.el-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 0;
   }
 
   .filter-actions {
+    flex-wrap: wrap;
     width: 100%;
+  }
+
+  .filter-actions :deep(.el-button) {
+    flex: 1 1 0;
+    min-width: 0;
+    margin-left: 0;
   }
 
   .pagination-bar {
     justify-content: center;
     overflow-x: auto;
+  }
+}
+
+/*
+ * 筛选项自适应宽度：窄容器时控件自动收缩，不会出现固定 200/150/220px
+ * 把下拉框挤成「半截」、或撑出工具栏（横向滚动条）的问题。
+ * （≤768px 由下方媒体查询接管为纵向单列，故这里只作用于宽屏/中屏）
+ */
+@media screen and (width > 768px) {
+  /* el-form--inline 默认是 block + inline-flex 项，改成 flex 才能让筛选项按比例收缩 */
+  .filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+
+  .filter-form .filter-item {
+    flex: 1 1 160px;
+    min-width: 0;
+    max-width: 240px;
+    margin-right: 0;
+  }
+
+  .filter-form .filter-item :deep(.el-form-item__label) {
+    flex: 0 0 auto;
+    padding-right: 8px;
+    white-space: nowrap;
+  }
+
+  .filter-form .filter-item :deep(.el-form-item__content) {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .filter-form .filter-item :deep(.el-input),
+  .filter-form .filter-item :deep(.el-select) {
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  /* 基地名称较长：选中内容单行省略，下拉列表保持完整宽度展示 */
+  .filter-form .filter-item :deep(.el-select__selected-item),
+  .filter-form .filter-item :deep(.el-select__placeholder) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .filter-form .filter-item-actions {
+    flex: 0 0 auto;
+    max-width: none;
+    margin-right: 0;
   }
 }
 

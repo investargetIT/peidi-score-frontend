@@ -3,7 +3,8 @@
     <div class="employee-title">
       <p class="title-text">{{ t("employee.title") }}</p>
       <div class="control-bar">
-        <div class="control-group">
+        <!-- 按部门展示仅在佩蒂智创（杭州）基地有效：仅该基地管理员可见 -->
+        <div v-if="isHangzhouAdmin" class="control-group">
           <span class="control-label">{{ t("employee.deptToggle") }}</span>
           <el-tooltip
             :content="t('employee.deptToggleTip')"
@@ -17,7 +18,8 @@
           </el-tooltip>
           <el-switch v-model="showDeptTree" size="small" />
         </div>
-        <div class="control-group">
+        <!-- 团建经费为佩蒂智创（杭州）基地专属功能：仅该基地管理员可见 -->
+        <div v-if="isHangzhouAdmin" class="control-group">
           <span class="control-label">{{ t("employee.fundToggle") }}</span>
           <el-tooltip
             :content="t('fundDialog.toggleTip')"
@@ -241,6 +243,7 @@ import ScoreHistoryExport from "./components/scoreHistoryExport/index.vue";
 import FundSquares from "./components/fundSquares/index.vue";
 import { exportFundLedger } from "./components/fundExport/export";
 import { filterExcludedEmployees } from "@/utils/employeeFilter";
+import { isHangzhouSiteUser } from "@/utils/site";
 const { t } = useI18n();
 const props = defineProps({
   employees: Array,
@@ -281,6 +284,7 @@ watch(showFundSquares, val => {
 });
 
 //#region 导出团建经费台账
+// 团建经费为佩蒂智创（杭州）基地独有：仅该基地管理员可见开关与导出按钮
 const fundExporting = ref(false);
 const handleFundExport = async () => {
   if (fundExporting.value) return;
@@ -315,9 +319,18 @@ const handleFundExport = async () => {
 };
 //#endregion
 
+// 当前管理员是否属于佩蒂智创（杭州）基地：
+// 仅该基地管理员显示「按部门展示」「团建经费」开关与台账导出（其余基地统一平铺展示）
+const isHangzhouAdmin = isHangzhouSiteUser();
+
 // 部门架构树展示开关：默认开启（保持原有行为）。
 // 关闭后，佩蒂智创与其他基地一样「基地→员工」平铺展示。
-const showDeptTree = ref(true);
+// 记住用户的选择，切换页面/刷新后不还原。
+const SHOW_DEPT_TREE_KEY = "monitorShowDeptTree";
+const showDeptTree = ref(localStorage.getItem(SHOW_DEPT_TREE_KEY) !== "false");
+watch(showDeptTree, val => {
+  localStorage.setItem(SHOW_DEPT_TREE_KEY, String(val));
+});
 
 // 团建经费规则弹窗
 const fundDialogVisible = ref(false);
@@ -352,7 +365,8 @@ const treeHeight = ref(300);
 const nodeHeight = computed(() => (showFundSquares.value ? 60 : 30));
 let treeResizeObserver = null;
 onMounted(() => {
-  loadDeptTree();
+  // 部门树只服务佩蒂智创（杭州）基地，其他基地不请求
+  if (isHangzhouAdmin) loadDeptTree();
   const el = treeContainerRef.value;
   if (!el) return;
   const update = () => {

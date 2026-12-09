@@ -350,9 +350,13 @@ export const updateRedeemStatus = (params: {
 };
 
 // 获取兑换记录分页
+// 参考《GET /ui/point/record/page》：dataSource 按【用户所属基地】(user.data_source) 过滤，
+// 在 SQL 内层子查询先缩小数据集再分页；不传则查全部基地。
 export const getRecordPage = (params: {
   pageNo: number;
   pageSize: number;
+  /** 基地 id（用户所属基地）：不传=全部基地 */
+  dataSource?: number | string;
   searchStr?: string;
   sortStr?: string;
 }) => {
