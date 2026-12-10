@@ -20,10 +20,20 @@
           <el-button
             :type="showReference ? 'primary' : 'default'"
             :plain="!showReference"
-            @click="toggleReference"
+            @click="togglePanel('reference')"
           >
             <el-icon style="margin-right: 4px"><DataAnalysis /></el-icon>
             {{ showReference ? "关闭参考" : "参考数据" }}
+          </el-button>
+          <el-button
+            :type="showExchange ? 'primary' : 'default'"
+            :plain="!showExchange"
+            @click="togglePanel('exchange')"
+          >
+            <el-icon style="margin-right: 4px"><FolderOpened /></el-icon>
+            {{
+              showExchange ? "关闭栏目资料" : `栏目资料 (${exchangeBadgeCount})`
+            }}
           </el-button>
           <span class="label">填报年份</span>
           <el-select
@@ -375,6 +385,111 @@
           </div>
           <el-empty v-else description="请选择参考年份" />
         </div>
+        <div v-else-if="showExchange" class="exchange-section">
+          <div class="section-header">
+            <h3>{{ currentTabExchange?.label || "栏目资料" }}</h3>
+          </div>
+
+          <div class="exchange-content">
+            <!-- 模板下载 -->
+            <div class="exchange-block">
+              <div class="block-title-row">
+                <span class="block-title">模板下载</span>
+              </div>
+              <div v-if="currentTabTemplates.length" class="exchange-file-list">
+                <div
+                  v-for="(file, idx) in currentTabTemplates"
+                  :key="file.url || idx"
+                  class="exchange-file-item"
+                >
+                  <el-icon><Document /></el-icon>
+                  <el-tooltip
+                    :content="file.name"
+                    placement="top"
+                    :disabled="!isNameOverflow(`tpl_${idx}`)"
+                  >
+                    <span class="file-name" :data-fname="`tpl_${idx}`">{{
+                      file.name
+                    }}</span>
+                  </el-tooltip>
+                  <el-icon
+                    class="download-icon"
+                    title="下载"
+                    @click="handleFileDownload(file)"
+                    ><Download
+                  /></el-icon>
+                </div>
+              </div>
+              <div v-else class="exchange-empty">该栏目暂未配置模板</div>
+            </div>
+
+            <!-- 我的上传 -->
+            <div class="exchange-block">
+              <div class="block-title-row">
+                <span class="block-title">我的上传</span>
+              </div>
+
+              <template v-if="currentTabExchange">
+                <div v-if="myUploads.length" class="exchange-file-list">
+                  <div
+                    v-for="(file, index) in myUploads"
+                    :key="file.url || index"
+                    class="exchange-file-item"
+                  >
+                    <el-icon><Document /></el-icon>
+                    <el-tooltip
+                      :content="file.name"
+                      placement="top"
+                      :disabled="!isNameOverflow(`up_${index}`)"
+                    >
+                      <span class="file-name" :data-fname="`up_${index}`">{{
+                        file.name
+                      }}</span>
+                    </el-tooltip>
+                    <span v-if="file.uploadedAt" class="file-time">{{
+                      formatTime(file.uploadedAt)
+                    }}</span>
+                    <el-icon
+                      class="download-icon"
+                      title="下载"
+                      @click="handleFileDownload(file)"
+                      ><Download
+                    /></el-icon>
+                    <el-icon
+                      class="delete-icon"
+                      title="删除"
+                      @click="removeExchangeUpload(index)"
+                      ><Delete
+                    /></el-icon>
+                  </div>
+                </div>
+                <div v-else class="exchange-empty">还没有上传文件</div>
+
+                <el-upload
+                  action="#"
+                  :auto-upload="true"
+                  :show-file-list="false"
+                  multiple
+                  :before-upload="beforeUpload"
+                  :http-request="handleExchangeUpload"
+                  class="exchange-uploader"
+                >
+                  <el-button type="primary" size="small"
+                    >选择文件上传</el-button
+                  >
+                  <template #tip>
+                    <div class="el-upload__tip">
+                      文件名自动添加：姓名_原文件名_时间戳，不会覆盖他人文件
+                    </div>
+                  </template>
+                </el-upload>
+              </template>
+              <div v-else class="exchange-empty">
+                该栏目暂未配置资料区，请联系管理员
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -444,6 +559,7 @@ import {
   ref,
   computed,
   onMounted,
+  onBeforeUnmount,
   watch,
   nextTick,
   getCurrentInstance
@@ -456,7 +572,8 @@ import {
   Back,
   Upload,
   Delete,
-  Download
+  Download,
+  FolderOpened
 } from "@element-plus/icons-vue";
 import { getEsgConfigList } from "@/api/esgConfig";
 import {
@@ -543,8 +660,14 @@ const currentYear = ref("");
 const referenceYear = ref("");
 // 参考区域当前激活的TAB（参考区自己独立切换）
 const referenceActiveTab = ref("");
-// 是否显示参考数据栏（默认关闭，用的时候再打开）
-const showReference = ref(false);
+// 右侧侧栏：空字符串表示收起，'reference' = 参考数据，'exchange' = 栏目资料（两者互斥）
+const sidePanel = ref("");
+const showReference = computed(() => sidePanel.value === "reference");
+const showExchange = computed(() => sidePanel.value === "exchange");
+// 切换右侧面板（再次点击同一个按钮则收起）
+const togglePanel = mode => {
+  sidePanel.value = sidePanel.value === mode ? "" : mode;
+};
 // 当前激活的 TAB
 const activeTab = ref("");
 // 当前激活的卡片索引
@@ -819,7 +942,7 @@ const gridColumns = computed(() => {
   const cols = [];
   if (showProgress.value) cols.push("200px");
   cols.push("1fr");
-  if (showReference.value) cols.push("480px");
+  if (sidePanel.value) cols.push("480px");
   return cols.join(" ");
 });
 
@@ -978,6 +1101,10 @@ const resetCurrentYearConfig = () => {
   if (!currentYearConfig.value || !currentYearConfig.value.tabs) return;
 
   currentYearConfig.value.tabs.forEach(configTab => {
+    // 清空栏目资料里当前用户的上传（模板是共享的，保留）
+    if (configTab.exchange && Array.isArray(configTab.exchange.uploads)) {
+      configTab.exchange.uploads = [];
+    }
     if (!configTab.cards) return;
 
     configTab.cards.forEach(configCard => {
@@ -1054,7 +1181,14 @@ const loadSavedData = async () => {
         const savedTab = savedContent.tabs.find(
           t => t.tabId === configTab.tabId
         );
-        if (!savedTab || !savedTab.cards) return;
+        if (!savedTab) return;
+
+        // 回填栏目资料里「我的上传」（模板来自配置，不回填）
+        if (configTab.exchange && Array.isArray(savedTab.exchange?.uploads)) {
+          configTab.exchange.uploads = savedTab.exchange.uploads;
+        }
+
+        if (!savedTab.cards) return;
 
         savedTab.cards.forEach(savedCard => {
           // 匹配card
@@ -1110,12 +1244,198 @@ onMounted(() => {
   init();
 });
 
-// 切换参考数据栏的显示/隐藏
-const toggleReference = () => {
-  showReference.value = !showReference.value;
+// ==================== 栏目资料（模板下载 / 文件上传） ====================
+// 当前 TAB 的资料配置（tab.exchange），没有则返回 null
+const currentTabExchange = computed(() => {
+  if (!currentYearConfig.value || !activeTab.value) return null;
+  const tab = currentYearConfig.value.tabs.find(
+    t => t.tabId === activeTab.value
+  );
+  return tab?.exchange || null;
+});
+
+// 模板列表（管理员在配置页维护）
+const currentTabTemplates = computed(() => {
+  const ex = currentTabExchange.value;
+  return Array.isArray(ex?.templates) ? ex.templates : [];
+});
+
+// 我的上传（存在当前用户自己的填报内容里）
+const myUploads = computed(() => {
+  const ex = currentTabExchange.value;
+  return Array.isArray(ex?.uploads) ? ex.uploads : [];
+});
+
+// 按钮角标：模板数 + 我的上传数
+const exchangeBadgeCount = computed(
+  () => currentTabTemplates.value.length + myUploads.value.length
+);
+
+// 文件名是否被截断（只有超长被省略号截断时才显示 tooltip）
+const nameOverflow = ref({});
+const isNameOverflow = key => !!nameOverflow.value[key];
+
+const refreshNameOverflow = () => {
+  nextTick(() => {
+    const map = {};
+    document
+      .querySelectorAll(".exchange-section .file-name[data-fname]")
+      .forEach(el => {
+        const key = el.getAttribute("data-fname");
+        if (key) map[key] = el.scrollWidth > el.clientWidth + 1;
+      });
+    nameOverflow.value = map;
+  });
 };
 
-// 保存填报数据（目前仅输出到控制台，后续对接接口）
+window.addEventListener("resize", refreshNameOverflow);
+
+// 列表或面板变化后重新测量
+watch(
+  [myUploads, currentTabTemplates, showExchange, activeTab],
+  () => refreshNameOverflow(),
+  { deep: true }
+);
+
+// 时间格式化（列表展示用）
+const formatTime = ts => {
+  if (!ts) return "-";
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "-";
+  const pad = n => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+// 上传到栏目资料（文件名自动加 姓名_原名_时间戳_随机数）
+const handleExchangeUpload = async options => {
+  const { file } = options;
+  const ex = currentTabExchange.value;
+  if (!ex) return;
+
+  const { newFileName, renamedFile } = createRenamedFile(file);
+  const formData = new FormData();
+  formData.append("file", renamedFile);
+
+  const loading = ElLoading.service({
+    lock: true,
+    text: "上传中...",
+    background: "rgba(255, 255, 255, 0.8)"
+  });
+
+  try {
+    const res = await uploadEsgFile(formData);
+    if (res.success && res.data) {
+      if (!Array.isArray(ex.uploads)) ex.uploads = [];
+      ex.uploads.push({
+        name: newFileName,
+        url: res.data,
+        size: file.size,
+        uploaderId: currentUserId.value,
+        uploaderName: username.value,
+        uploadedAt: Date.now()
+      });
+      ElMessage.success(`${file.name} 上传成功`);
+      scheduleAutoSave();
+    } else {
+      ElMessage.error(res.msg || "上传失败，请重试");
+    }
+  } catch (error) {
+    console.error("上传文件失败", error);
+    ElMessage.error("上传失败，请检查网络连接后重试");
+  } finally {
+    loading.close();
+  }
+};
+
+// 删除自己上传的文件（只从列表移除，OSS 文件不删除）
+const removeExchangeUpload = async index => {
+  const ex = currentTabExchange.value;
+  if (!ex || !Array.isArray(ex.uploads)) return;
+
+  try {
+    await ElMessageBox.confirm(
+      "确定要删除该文件吗？删除后需重新上传",
+      "删除确认",
+      {
+        confirmButtonText: "确定删除",
+        cancelButtonText: "取消",
+        type: "warning"
+      }
+    );
+  } catch {
+    return;
+  }
+
+  ex.uploads.splice(index, 1);
+  ElMessage.success("文件已删除");
+  scheduleAutoSave();
+};
+
+// 构造保存内容：剔除模板（模板属于共享配置，不写入个人填报内容）
+const buildContentForSave = () => {
+  const clone = JSON.parse(JSON.stringify(currentYearConfig.value));
+  clone.tabs?.forEach(tab => {
+    if (tab.exchange) {
+      delete tab.exchange.templates;
+    }
+  });
+  return JSON.stringify(clone);
+};
+
+// 提交当前年份填报数据（silent = true 时不弹成功提示，用于自动保存）
+const submitCurrentYear = async ({ silent = false } = {}) => {
+  if (!currentYearConfig.value || !currentYear.value) return false;
+
+  const requestData = {
+    content: buildContentForSave(), // 表单所有内容（含栏目资料里的我的上传）
+    type: currentYear.value, // type传年份
+    userId: currentUserId.value, // 当前填写人userId
+    userName: username.value, // 当前填写人userName
+    year: currentYear.value // year传年份字符串
+  };
+
+  try {
+    const response = await updateEsgConfig(requestData);
+    // 兼容 { success: true } 与 { code: 200 } 两种返回结构
+    const ok =
+      !!response && (response.success === true || response.code === 200);
+    if (ok) {
+      if (!silent) {
+        ElMessage.success(`保存成功！${currentYear.value} 年ESG填报数据已更新`);
+      }
+      return true;
+    }
+    ElMessage.error(response?.message || response?.msg || "保存失败，请重试");
+    return false;
+  } catch (error) {
+    console.error("保存失败", error);
+    ElMessage.error("保存失败，请检查网络连接后重试");
+    return false;
+  }
+};
+
+// 上传/删除后自动保存（防抖，避免多文件同时上传时重复提交）
+let autoSaveTimer = null;
+const scheduleAutoSave = () => {
+  if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  autoSaveTimer = setTimeout(async () => {
+    autoSaveTimer = null;
+    const loading = ElLoading.service({
+      lock: false,
+      text: "保存中...",
+      background: "rgba(255, 255, 255, 0.8)"
+    });
+    try {
+      await submitCurrentYear({ silent: true });
+    } finally {
+      loading.close();
+    }
+  }, 600);
+};
+
+// 保存填报数据
 const handleSaveData = async () => {
   if (!currentYearConfig.value) {
     ElMessage.warning("请先选择填报年份");
@@ -1136,65 +1456,6 @@ const handleSaveData = async () => {
     return;
   }
 
-  // 按用户 id 分组整理数据
-  const userDataMap = new Map();
-
-  // 遍历当前年份所有 TAB
-  currentYearConfig.value.tabs.forEach(tab => {
-    // 每个 TAB 的填写人列表
-    const writers = Array.isArray(tab.writers) ? tab.writers.map(String) : [];
-    if (writers.length === 0) return;
-
-    // 收集当前 TAB 的数据
-    const tabData = {
-      tabId: tab.tabId,
-      tabName: tab.tabName,
-      cards: tab.cards.map(card => ({
-        cardId: card.cardId,
-        cardName: card.cardName,
-        fields: card.fields.map(field => {
-          const fieldData = {
-            fieldId: field.fieldId,
-            label: field.label,
-            type: field.type,
-            value: field.value
-          };
-          if (field.type === "file") {
-            fieldData.fileList = field.fileList || [];
-          }
-          if (field.type === "mixed" && Array.isArray(field.controls)) {
-            fieldData.controls = field.controls.map(control => ({
-              controlId: control.controlId,
-              label: control.label,
-              value: control.value
-            }));
-          }
-          return fieldData;
-        })
-      }))
-    };
-
-    // 将当前 TAB 数据添加到每个填写人
-    writers.forEach(userId => {
-      if (!userDataMap.has(userId)) {
-        userDataMap.set(userId, {
-          userid: userId,
-          year: currentYear.value,
-          data: []
-        });
-      }
-      userDataMap.get(userId).data.push(tabData);
-    });
-  });
-
-  // 转为要求的数组格式
-  const result = Array.from(userDataMap.values());
-
-  // 输出到控制台
-  console.log("当前填报年份所有数据（按填写人分组）：", result);
-  console.log(JSON.stringify(result, null, 2));
-
-  // 调用接口保存ESG信息
   const loading = ElLoading.service({
     lock: true,
     text: "保存中...",
@@ -1202,30 +1463,19 @@ const handleSaveData = async () => {
   });
 
   try {
-    // 按照要求构造请求参数
-    const requestData = {
-      content: JSON.stringify(currentYearConfig.value), // 表单所有内容，包含填写的值
-      type: currentYear.value, // type传年份
-      userId: currentUserId.value, // 当前填写人userId
-      userName: username.value, // 当前填写人userName
-      year: currentYear.value // year传年份字符串
-    };
-
-    console.log("提交的参数：", requestData);
-    const response = await updateEsgConfig(requestData);
-
-    if (response.success) {
-      ElMessage.success(`保存成功！${currentYear.value} 年ESG填报数据已更新`);
-    } else {
-      ElMessage.error(response.message || "保存失败，请重试");
-    }
-  } catch (error) {
-    console.error("保存失败", error);
-    ElMessage.error("保存失败，请检查网络连接后重试");
+    await submitCurrentYear({ silent: false });
   } finally {
     loading.close();
   }
 };
+
+onBeforeUnmount(() => {
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  window.removeEventListener("resize", refreshNameOverflow);
+});
 
 // 文件上传前检查
 const beforeUpload = file => {
@@ -1243,28 +1493,30 @@ const handleFileChange = fileList => {
   // 文件选择变化时不需要额外处理，v-model:file-list已经自动更新
 };
 
+// 生成重命名后的文件：填写人姓名_原文件名_毫秒时间戳_3位随机数.后缀
+// 时间戳用完整毫秒 + 随机数，避免同名文件在同一时刻上传导致覆盖
+const createRenamedFile = rawFile => {
+  const lastDotIndex = rawFile.name.lastIndexOf(".");
+  const originalName =
+    lastDotIndex > 0 ? rawFile.name.slice(0, lastDotIndex) : rawFile.name;
+  const ext = lastDotIndex > 0 ? rawFile.name.slice(lastDotIndex) : "";
+  const timestamp = Date.now().toString();
+  const randomNum = Math.floor(Math.random() * 1000)
+    .toString()
+    .padStart(3, "0");
+  const newFileName = `${username.value}_${originalName}_${timestamp}_${randomNum}${ext}`;
+  return {
+    newFileName,
+    renamedFile: new File([rawFile], newFileName, { type: rawFile.type })
+  };
+};
+
 // 处理文件上传
 const handleFileUpload = async (options, field) => {
   const { file } = options;
   const formData = new FormData();
 
-  // 自定义文件名：填写人姓名_原文件名_唯一标识符.后缀
-  // 拆分原文件名和扩展名
-  const lastDotIndex = file.name.lastIndexOf(".");
-  const originalName =
-    lastDotIndex > 0 ? file.name.slice(0, lastDotIndex) : file.name;
-  const ext = lastDotIndex > 0 ? file.name.slice(lastDotIndex) : "";
-  // 唯一标识符：时间戳后6位 + 2位随机数，兼顾简短和唯一性
-  const timestamp = Date.now().toString().slice(-6);
-  const randomNum = Math.floor(Math.random() * 100)
-    .toString()
-    .padStart(2, "0");
-  const uniqueId = `${timestamp}_${randomNum}`;
-  // 构造新文件名
-  const newFileName = `${username.value}_${originalName}_${uniqueId}${ext}`;
-
-  // 使用新文件名创建新的 File 对象
-  const renamedFile = new File([file], newFileName, { type: file.type });
+  const { renamedFile } = createRenamedFile(file);
   formData.append("file", renamedFile);
 
   const loading = ElLoading.service({
@@ -1597,8 +1849,10 @@ $text-placeholder: #9ca3af;
 
   .year-selector {
     display: flex;
+    flex-wrap: wrap;
     gap: 12px;
     align-items: center;
+    min-width: 0;
 
     .label {
       font-size: 14px;
@@ -1758,7 +2012,8 @@ $text-placeholder: #9ca3af;
 
   // 通用区域样式
   .fill-section,
-  .reference-section {
+  .reference-section,
+  .exchange-section {
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
@@ -1834,6 +2089,115 @@ $text-placeholder: #9ca3af;
         padding-right: 8px;
         overflow-y: auto;
       }
+    }
+  }
+
+  // 栏目资料侧栏样式
+  .exchange-section {
+    .exchange-content {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .exchange-block {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .block-title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+
+      .block-title {
+        font-size: 14px;
+        font-weight: 600;
+        color: $text-color;
+      }
+    }
+
+    .exchange-file-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .exchange-file-item {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      padding: 8px 10px;
+      font-size: 13px;
+      color: $text-color;
+      background: $bg-color;
+      border-radius: 8px;
+
+      .file-name {
+        flex: 1;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-time {
+        flex-shrink: 0;
+        font-size: 12px;
+        color: $text-secondary;
+      }
+
+      .download-icon,
+      .delete-icon {
+        flex-shrink: 0;
+        color: $text-secondary;
+        cursor: pointer;
+
+        &:hover {
+          color: $primary-color;
+        }
+      }
+
+      .delete-icon:hover {
+        color: $danger-color;
+      }
+    }
+
+    .exchange-empty {
+      padding: 12px 0;
+      font-size: 13px;
+      color: $text-placeholder;
+      text-align: center;
+    }
+
+    .exchange-uploader {
+      margin-top: 4px;
+
+      :deep(.el-upload__tip) {
+        margin-top: 6px;
+        font-size: 12px;
+        color: $text-placeholder;
+      }
+    }
+
+    .exchange-groups {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .exchange-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .exchange-group-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: $text-secondary;
     }
   }
 

@@ -1,7 +1,7 @@
 // 主题色变量（与 survey 页面保持一致）
-$primary-color: #4268F9;
-$success-color: #36D399;
-$warning-color: #F59E0B;
+$primary-color: #4268f9;
+$success-color: #36d399;
+$warning-color: #f59e0b;
 $danger-color: #f56c6c;
 $border-color: #e4e7ed;
 $border-light: #ebeef5;
@@ -11,59 +11,63 @@ $text-secondary: #6b7280;
 $text-placeholder: #9ca3af;
 
 .esg-view {
+  box-sizing: border-box;
+  width: 100%;
   min-height: 100vh;
-  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
+  padding-top: 24px;
+  overflow-x: hidden;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-               "Helvetica Neue", Arial,
-               "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑",
-               "Source Han Sans CN", "Noto Sans CJK SC", sans-serif;
+    "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "微软雅黑", "Source Han Sans CN", "Noto Sans CJK SC",
+    sans-serif;
   font-size: 14px;
+  font-feature-settings:
+    "tnum" on,
+    "lnum" on;
   line-height: 1.6;
   letter-spacing: 0.01em;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  text-rendering: optimizeLegibility;
-  font-feature-settings: "tnum" on, "lnum" on;
-  padding-top: 24px;
-  width: 100%;
-  box-sizing: border-box;
-  overflow-x: hidden;
+  text-rendering: optimizelegibility;
 
   // 页面头部
   .page-header {
-    background: #fff;
-    padding: 24px 32px;
-    border-radius: 16px;
-    margin: 0 24px 24px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
-    width: calc(100% - 48px);
     box-sizing: border-box;
+    width: calc(100% - 48px);
+    padding: 24px 32px;
+    margin: 0 24px 24px;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow:
+      0 4px 6px -1px rgb(0 0 0 / 5%),
+      0 2px 4px -1px rgb(0 0 0 / 3%);
   }
 
   .header-content {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
     flex-wrap: wrap;
     gap: 16px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .header-title {
     display: flex;
-    align-items: center;
     gap: 16px;
+    align-items: center;
   }
 
   .title-icon {
-    width: 48px;
-    height: 48px;
-    border-radius: 12px;
-    background: linear-gradient(135deg, $primary-color 0%, #7c3aed 100%);
     display: flex;
     align-items: center;
     justify-content: center;
+    width: 48px;
+    height: 48px;
     color: #fff;
-    box-shadow: 0 8px 16px -4px rgba(66, 104, 249, 0.3);
+    background: linear-gradient(135deg, $primary-color 0%, #7c3aed 100%);
+    border-radius: 12px;
+    box-shadow: 0 8px 16px -4px rgb(66 104 249 / 30%);
   }
 
   .title-text {
@@ -71,12 +75,12 @@ $text-placeholder: #9ca3af;
       margin: 0;
       font-size: 26px;
       font-weight: 700;
-      color: $text-color;
       line-height: 1.3;
+      color: $text-color;
     }
 
     p {
-      margin: 4px 0 0 0;
+      margin: 4px 0 0;
       font-size: 14px;
       color: $text-secondary;
     }
@@ -84,41 +88,41 @@ $text-placeholder: #9ca3af;
 
   .action-buttons {
     display: flex;
-    align-items: center;
     gap: 12px;
+    align-items: center;
 
     .label {
       font-size: 14px;
-      color: $text-color;
       font-weight: 500;
+      color: $text-color;
     }
   }
 
   // 主内容区
   .main-content {
-    padding: 0 24px 24px;
-    width: 100%;
     box-sizing: border-box;
+    width: 100%;
+    padding: 0 24px 24px;
   }
 
   .content-wrapper {
+    box-sizing: border-box;
     display: grid;
     gap: 24px;
-    height: calc(100vh - 200px);
     width: 100%;
-    box-sizing: border-box;
+    height: calc(100vh - 200px);
     overflow-x: hidden;
     transition: grid-template-columns 0.3s ease;
   }
 
   // 进度条区域（左侧导航）
   .progress-section {
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
     padding: 24px 16px;
     overflow-y: auto;
-    flex-shrink: 0;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 5%);
 
     .progress-bar-wrapper {
       display: flex;
@@ -131,51 +135,51 @@ $text-placeholder: #9ca3af;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      cursor: pointer;
       padding: 8px 0 8px 24px;
+      cursor: pointer;
       transition: all 0.2s;
 
       .progress-dot {
         position: absolute;
-        left: 0;
         top: 12px;
+        left: 0;
+        z-index: 1;
         width: 12px;
         height: 12px;
-        border-radius: 50%;
         background: $border-color;
+        border-radius: 50%;
         transition: all 0.2s;
-        z-index: 1;
       }
 
       .progress-line {
         position: absolute;
-        left: 5px;
         top: 24px;
+        left: 5px;
+        z-index: 0;
         width: 2px;
         height: calc(100% - 16px);
         background: $border-color;
-        z-index: 0;
       }
 
       .progress-label {
         font-size: 13px;
-        color: $text-secondary;
         line-height: 1.5;
-        transition: all 0.2s;
-        overflow-wrap: break-word;
+        color: $text-secondary;
         word-break: break-word;
+        overflow-wrap: break-word;
+        transition: all 0.2s;
       }
 
       &.active {
         .progress-dot {
           background: $primary-color;
+          box-shadow: 0 0 0 4px rgb(66 104 249 / 15%);
           transform: scale(1.2);
-          box-shadow: 0 0 0 4px rgba(66, 104, 249, 0.15);
         }
 
         .progress-label {
-          color: $primary-color;
           font-weight: 600;
+          color: $primary-color;
         }
       }
 
@@ -193,30 +197,30 @@ $text-placeholder: #9ca3af;
 
   // 通用区域样式
   .view-section {
-    background: #fff;
-    border-radius: 16px;
-    box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
-    padding: 24px;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
     width: 100%;
-    box-sizing: border-box;
+    padding: 24px;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 5%);
   }
 
   .section-header {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 20px;
     flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
 
     h3 {
+      padding-left: 12px;
       margin: 0;
       font-size: 18px;
       font-weight: 600;
       color: $text-color;
-      padding-left: 12px;
       border-left: 4px solid $primary-color;
     }
   }
@@ -224,8 +228,8 @@ $text-placeholder: #9ca3af;
   // 视图区域样式（右侧内容区）
   .view-section {
     .view-tabs {
-      flex: 1;
       display: flex;
+      flex: 1;
       flex-direction: column;
       overflow: hidden;
 
@@ -241,8 +245,8 @@ $text-placeholder: #9ca3af;
 
       :deep(.el-tab-pane) {
         height: 100%;
-        overflow-y: auto;
         padding-right: 8px;
+        overflow-y: auto;
       }
     }
   }
@@ -257,40 +261,40 @@ $text-placeholder: #9ca3af;
 
   // 卡片样式
   .view-card {
+    padding: 20px;
     background: #fff;
     border: 1px solid $border-light;
     border-radius: 12px;
-    padding: 20px;
     transition: all 0.2s;
 
     &:hover {
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      box-shadow: 0 4px 12px rgb(0 0 0 / 5%);
     }
 
     .card-title {
-      margin-bottom: 20px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid $border-light;
-      width: 100%;
       box-sizing: border-box;
+      width: 100%;
+      padding-bottom: 12px;
+      margin-bottom: 20px;
       overflow: hidden;
+      border-bottom: 1px solid $border-light;
 
       h4 {
         margin: 0;
+        margin-bottom: 6px;
         font-size: 16px;
         font-weight: 600;
         color: $text-color;
-        margin-bottom: 6px;
-        overflow-wrap: break-word;
         word-break: break-word;
+        overflow-wrap: break-word;
       }
 
       p {
         margin: 0;
         font-size: 13px;
         color: $text-secondary;
-        overflow-wrap: break-word;
         word-break: break-word;
+        overflow-wrap: break-word;
       }
     }
 
@@ -301,26 +305,129 @@ $text-placeholder: #9ca3af;
     }
   }
 
+  // 栏目资料卡片（模板下载 + 所有用户上传）
+  // 栏目资料面板（常显）
+  .exchange-panel {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    padding: 24px;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 4px 6px -1px rgb(0 0 0 / 5%);
+
+    .exchange-panel-content {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+    }
+
+    .exchange-view-block {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .exchange-view-label {
+      font-size: 14px;
+      font-weight: 500;
+      color: $text-color;
+    }
+
+    .exchange-user-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .exchange-user-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: $text-secondary;
+    }
+
+    .attachment-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 8px 10px;
+      background-color: $bg-color;
+      border-radius: 4px;
+
+      .attachment-item {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 13px;
+
+        .el-icon {
+          color: $text-secondary;
+        }
+
+        .file-link {
+          flex: 1;
+          line-height: 1.4;
+          color: $primary-color;
+          cursor: pointer;
+
+          &:hover {
+            text-decoration: underline;
+          }
+        }
+
+        .download-icon {
+          flex-shrink: 0;
+          color: $primary-color;
+          cursor: pointer;
+
+          &:hover {
+            color: #2d49c9;
+          }
+        }
+      }
+    }
+
+    .exchange-file-time {
+      flex-shrink: 0;
+      font-size: 12px;
+      color: $text-secondary;
+    }
+
+    .no-data-tip {
+      width: 100%;
+      padding: 3px 6px;
+      font-size: 12px;
+      color: #c4c6cc;
+      background: #f8f8f8;
+      border-radius: 4px;
+    }
+  }
+
   // 字段项
   .field-item {
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     gap: 8px;
     width: 100%;
-    box-sizing: border-box;
     overflow: hidden;
 
     .field-label {
+      box-sizing: border-box;
       display: flex;
-      align-items: center;
       gap: 6px;
+      align-items: center;
+      width: 100%;
       font-size: 14px;
       font-weight: 500;
       color: $text-color;
-      width: 100%;
-      box-sizing: border-box;
-      overflow-wrap: break-word;
       word-break: break-word;
+      overflow-wrap: break-word;
 
       .label-text {
         font-weight: normal;
@@ -328,9 +435,9 @@ $text-placeholder: #9ca3af;
 
       .field-unit {
         margin-left: 4px;
-        color: $text-secondary;
-        font-weight: normal;
         font-size: 13px;
+        font-weight: normal;
+        color: $text-secondary;
       }
     }
 
@@ -370,19 +477,21 @@ $text-placeholder: #9ca3af;
 
         .readonly-input {
           width: 100%;
+
           :deep(.el-textarea__inner) {
             width: 100%;
             padding: 8px 10px;
-            background-color: $bg-color;
-            font-size: 13px;
-            color: $text-color;
-            cursor: default;
-            white-space: pre-wrap;
-            word-break: break-word;
-            line-height: 1.5;
-            border-radius: 4px;
             overflow: visible !important;
+            font-size: 13px;
+            line-height: 1.5;
+            color: $text-color;
+            word-break: break-word;
+            white-space: pre-wrap;
+            cursor: default;
+            background-color: $bg-color;
+            border-radius: 4px;
             scrollbar-width: none;
+
             &::-webkit-scrollbar {
               display: none;
             }
@@ -399,8 +508,8 @@ $text-placeholder: #9ca3af;
 
           .attachment-item {
             display: flex;
-            align-items: center;
             gap: 8px;
+            align-items: center;
             font-size: 13px;
 
             .el-icon {
@@ -419,8 +528,8 @@ $text-placeholder: #9ca3af;
             }
 
             .download-icon {
-              cursor: pointer;
               color: $primary-color;
+              cursor: pointer;
 
               &:hover {
                 color: #2d49c9;
@@ -452,20 +561,20 @@ $text-placeholder: #9ca3af;
   }
 
   .preview-container {
-    text-align: center;
-    background: #1a1a1a;
-    border-radius: 8px;
-    padding: 10px;
-    min-height: 100px;
     display: flex;
     align-items: center;
     justify-content: center;
+    min-height: 100px;
+    padding: 10px;
+    text-align: center;
+    background: #1a1a1a;
+    border-radius: 8px;
   }
 
   .preview-image {
+    display: block;
     max-width: 100%;
     max-height: 75vh;
-    display: block;
     margin: 0 auto;
   }
 }

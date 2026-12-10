@@ -33,7 +33,16 @@
           <el-button type="primary" :icon="Refresh" @click="loadUserData">
             <span>刷新数据</span>
           </el-button>
-          <el-button style="background-color: #217346; border-color: #217346; color: #fff" :icon="Download" @click="handleExportExcel" :loading="exporting">
+          <el-button
+            style="
+              color: #fff;
+              background-color: #217346;
+              border-color: #217346;
+            "
+            :icon="Download"
+            @click="handleExportExcel"
+            :loading="exporting"
+          >
             <span>导出 Excel</span>
           </el-button>
         </div>
@@ -42,10 +51,16 @@
 
     <!-- 主内容区 -->
     <div class="main-content">
-      <div class="content-wrapper" :style="{ gridTemplateColumns: gridColumns }">
+      <div
+        class="content-wrapper"
+        :style="{ gridTemplateColumns: gridColumns }"
+      >
         <!-- 左侧：进度条导航 -->
         <div class="progress-section">
-          <div class="progress-bar-wrapper" v-if="currentYearConfig && activeTabId && userDataList.length > 0">
+          <div
+            class="progress-bar-wrapper"
+            v-if="currentYearConfig && activeTabId && userDataList.length > 0"
+          >
             <div
               v-for="(card, index) in currentTabCards"
               :key="card.cardId"
@@ -54,7 +69,10 @@
               @click="jumpToCard(card.cardId, index)"
             >
               <div class="progress-dot"></div>
-              <div class="progress-line" v-if="index < currentTabCards.length - 1"></div>
+              <div
+                class="progress-line"
+                v-if="index < currentTabCards.length - 1"
+              ></div>
               <div class="progress-label">{{ card.cardName }}</div>
             </div>
           </div>
@@ -67,7 +85,11 @@
           </div>
 
           <!-- Tabs -->
-          <el-tabs v-if="currentYearConfig" v-model="activeTabId" class="view-tabs">
+          <el-tabs
+            v-if="currentYearConfig"
+            v-model="activeTabId"
+            class="view-tabs"
+          >
             <el-tab-pane
               v-for="tab in currentYearConfig.tabs"
               :key="tab.tabId"
@@ -84,7 +106,9 @@
                 >
                   <div class="card-title">
                     <h4>{{ card.cardName }}</h4>
-                    <p v-if="card.cardDescription">{{ card.cardDescription }}</p>
+                    <p v-if="card.cardDescription">
+                      {{ card.cardDescription }}
+                    </p>
                   </div>
                   <div class="card-fields">
                     <!-- 每个字段 -->
@@ -115,11 +139,21 @@
                               (cachedUser.user.userName || "U").charAt(0)
                             }}</span>
                             <span class="user-name">{{
-                              cachedUser.user.userName || `用户 ${cachedUser.user.userId}`
+                              cachedUser.user.userName ||
+                              `用户 ${cachedUser.user.userId}`
                             }}</span>
                           </div>
                           <!-- 普通文本输入 -->
-                          <template v-if="!getCachedFieldInfo(cachedUser, tab.tabId, card.cardId, field.fieldId).hasFile">
+                          <template
+                            v-if="
+                              !getCachedFieldInfo(
+                                cachedUser,
+                                tab.tabId,
+                                card.cardId,
+                                field.fieldId
+                              ).hasFile
+                            "
+                          >
                             <el-input
                               v-bind:value="
                                 getCachedFieldValue(
@@ -141,17 +175,27 @@
                           <template v-else>
                             <div class="attachment-list">
                               <div
-                                v-for="file in getCachedFieldInfo(cachedUser, tab.tabId, card.cardId, field.fieldId).fileList"
+                                v-for="file in getCachedFieldInfo(
+                                  cachedUser,
+                                  tab.tabId,
+                                  card.cardId,
+                                  field.fieldId
+                                ).fileList"
                                 :key="file.uid || file.name"
                                 class="attachment-item"
                               >
                                 <el-icon><Document /></el-icon>
-                                <a @click="handleFilePreview(file)" class="file-link">{{ file.name }}</a>
+                                <a
+                                  @click="handleFilePreview(file)"
+                                  class="file-link"
+                                  >{{ file.name }}</a
+                                >
                                 <el-icon
                                   class="download-icon"
                                   @click="handleFileDownload(file)"
                                   title="下载"
-                                ><Download /></el-icon>
+                                  ><Download
+                                /></el-icon>
                               </div>
                             </div>
                           </template>
@@ -176,10 +220,75 @@
               </div>
             </el-tab-pane>
           </el-tabs>
-          <el-empty
-            v-else
-            description="该年度暂无配置信息"
-          />
+          <el-empty v-else description="该年度暂无配置信息" />
+        </div>
+
+        <!-- 右侧：栏目资料（模板下载 + 所有用户上传，常显） -->
+        <div class="exchange-panel">
+          <div class="section-header">
+            <h3>{{ currentTabExchange?.label || "栏目资料" }}</h3>
+          </div>
+          <div class="exchange-panel-content">
+            <div class="exchange-view-block">
+              <div class="exchange-view-label">模板下载</div>
+              <div v-if="currentTabTemplates.length" class="attachment-list">
+                <div
+                  v-for="(file, idx) in currentTabTemplates"
+                  :key="file.url || idx"
+                  class="attachment-item"
+                >
+                  <el-icon><Document /></el-icon>
+                  <a class="file-link" @click="handleFileDownload(file)">{{
+                    file.name
+                  }}</a>
+                  <el-icon
+                    class="download-icon"
+                    @click="handleFileDownload(file)"
+                    title="下载"
+                    ><Download
+                  /></el-icon>
+                </div>
+              </div>
+              <div v-else class="no-data-tip">该栏目暂未配置模板</div>
+            </div>
+
+            <div class="exchange-view-block">
+              <div class="exchange-view-label">
+                用户上传（{{ activeTabUploadCount }}）
+              </div>
+              <template v-if="activeTabUploadGroups.length">
+                <div
+                  v-for="group in activeTabUploadGroups"
+                  :key="group.userName"
+                  class="exchange-user-group"
+                >
+                  <div class="exchange-user-name">{{ group.userName }}</div>
+                  <div class="attachment-list">
+                    <div
+                      v-for="(file, idx) in group.files"
+                      :key="file.url || idx"
+                      class="attachment-item"
+                    >
+                      <el-icon><Document /></el-icon>
+                      <a class="file-link" @click="handleFileDownload(file)">{{
+                        file.name
+                      }}</a>
+                      <span v-if="file.uploadedAt" class="exchange-file-time">{{
+                        formatTime(file.uploadedAt)
+                      }}</span>
+                      <el-icon
+                        class="download-icon"
+                        @click="handleFileDownload(file)"
+                        title="下载"
+                        ><Download
+                      /></el-icon>
+                    </div>
+                  </div>
+                </div>
+              </template>
+              <div v-else class="no-data-tip">暂无用户上传</div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -195,7 +304,11 @@
       custom-class="image-preview-dialog"
     >
       <div class="preview-container">
-        <img v-if="previewImageUrl" :src="previewImageUrl" class="preview-image" />
+        <img
+          v-if="previewImageUrl"
+          :src="previewImageUrl"
+          class="preview-image"
+        />
       </div>
     </el-dialog>
   </div>
@@ -204,7 +317,13 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from "vue";
 import { useRouter } from "vue-router";
-import { Back, Document, Refresh, Loading, Download } from "@element-plus/icons-vue";
+import {
+  Back,
+  Document,
+  Refresh,
+  Loading,
+  Download
+} from "@element-plus/icons-vue";
 import { ElLoading, ElMessage } from "element-plus";
 import { getEsgInfo } from "@/api/esg";
 import { getFileDownLoadPath } from "@/api/esg";
@@ -246,8 +365,8 @@ const previewImageUrl = ref("");
 const exporting = ref(false);
 
 // 导入导出函数
-import { exportEsgToExcel } from './export';
-import type { CachedUserData, CachedFieldInfo } from './export';
+import { exportEsgToExcel } from "./export";
+import type { CachedUserData, CachedFieldInfo } from "./export";
 
 // 预解析并缓存用户数据（只在数据变化时解析一次）
 const cachedUserDataList = computed(() => {
@@ -344,7 +463,11 @@ const getCachedFieldInfo = (
     }
     result.value = savedField.value ?? "";
     // 检查是否有附件
-    if (savedField.type === "file" && Array.isArray(savedField.fileList) && savedField.fileList.length > 0) {
+    if (
+      savedField.type === "file" &&
+      Array.isArray(savedField.fileList) &&
+      savedField.fileList.length > 0
+    ) {
       result.hasFile = true;
       result.fileList = savedField.fileList;
     }
@@ -382,6 +505,81 @@ const getVisibleUsersWithData = (
     const info = getCachedFieldInfo(cachedUser, tabId, cardId, fieldId);
     return hasFieldData(info);
   });
+};
+
+// ==================== 栏目资料：所有用户的上传文件 ====================
+// tabId -> [{ userName, files: [] }]，数据变化时只计算一次
+const exchangeUploadMap = computed(() => {
+  const map = new Map<string, { userName: string; files: any[] }[]>();
+
+  cachedUserDataList.value.forEach(cached => {
+    const tabs = cached.parsedContent?.tabs;
+    if (!Array.isArray(tabs)) return;
+
+    tabs.forEach((tab: any) => {
+      const uploads = tab?.exchange?.uploads;
+      if (!Array.isArray(uploads) || uploads.length === 0) return;
+
+      const key = String(tab.tabId);
+      if (!map.has(key)) map.set(key, []);
+      const groups = map.get(key)!;
+
+      const userName = cached.user.userName || `用户 ${cached.user.userId}`;
+      let group = groups.find(g => g.userName === userName);
+      if (!group) {
+        group = { userName, files: [] };
+        groups.push(group);
+      }
+      group.files.push(...uploads);
+    });
+  });
+
+  return map;
+});
+
+// 某个 TAB 下所有用户的上传（按用户分组）
+const getExchangeUploadGroups = (tabId: string | number) => {
+  return exchangeUploadMap.value.get(String(tabId)) || [];
+};
+
+// 某个 TAB 下的上传文件总数
+// 当前 TAB 的资料配置（右侧面板常显）
+const currentTabExchange = computed(() => {
+  if (!currentYearConfig.value || !activeTabId.value) return null;
+  const tab = currentYearConfig.value.tabs.find(
+    (t: any) => String(t.tabId) === String(activeTabId.value)
+  );
+  return tab?.exchange || null;
+});
+
+// 当前 TAB 的模板列表
+const currentTabTemplates = computed(() => {
+  const exchange = currentTabExchange.value;
+  return Array.isArray(exchange?.templates) ? exchange.templates : [];
+});
+
+// 当前 TAB 下所有用户的上传（按用户分组）
+const activeTabUploadGroups = computed(() =>
+  getExchangeUploadGroups(activeTabId.value)
+);
+
+// 当前 TAB 下的上传文件总数
+const activeTabUploadCount = computed(() =>
+  activeTabUploadGroups.value.reduce(
+    (total, group) => total + group.files.length,
+    0
+  )
+);
+
+// 上传时间格式化
+const formatTime = (ts: number) => {
+  if (!ts) return "";
+  const date = new Date(ts);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
+    date.getDate()
+  )} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 };
 
 // 返回首页
@@ -474,33 +672,33 @@ watch(activeTabId, () => {
   if (container) {
     container.scrollTo({
       top: 0,
-      behavior: 'smooth'
+      behavior: "smooth"
     });
   }
   // 重新绑定滚动监听
   setTimeout(() => {
     const container = getScrollContainer();
     if (container) {
-      container.addEventListener('scroll', handleScroll);
+      container.addEventListener("scroll", handleScroll);
     }
   }, 300);
 });
 
 // 判断是否是图片
 const isImageFile = (fileName: string): boolean => {
-  const imageExts = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp'];
+  const imageExts = [".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"];
   return imageExts.some(ext => fileName.toLowerCase().endsWith(ext));
 };
 
 // 处理文件预览
 const handleFilePreview = async (file: any) => {
   if (!file.url) {
-    ElMessage.error('文件路径不存在');
+    ElMessage.error("文件路径不存在");
     return;
   }
 
   if (!isImageFile(file.name)) {
-    ElMessage.info('该文件类型不支持预览，请点击下载按钮下载查看');
+    ElMessage.info("该文件类型不支持预览，请点击下载按钮下载查看");
     return;
   }
 
@@ -512,18 +710,18 @@ const handleFilePreview = async (file: any) => {
       previewImageUrl.value = res.data;
       previewDialogVisible.value = true;
     } else {
-      ElMessage.error(res.msg || '获取预览链接失败');
+      ElMessage.error(res.msg || "获取预览链接失败");
     }
   } catch (error) {
-    console.error('获取预览链接失败', error);
-    ElMessage.error('获取预览链接失败，请重试');
+    console.error("获取预览链接失败", error);
+    ElMessage.error("获取预览链接失败，请重试");
   }
 };
 
 // 处理文件下载
 const handleFileDownload = async (file: any) => {
   if (!file.url) {
-    ElMessage.error('文件路径不存在');
+    ElMessage.error("文件路径不存在");
     return;
   }
 
@@ -533,13 +731,13 @@ const handleFileDownload = async (file: any) => {
     });
     if (res.success && res.data) {
       // 新窗口打开下载链接
-      window.open(res.data, '_blank');
+      window.open(res.data, "_blank");
     } else {
-      ElMessage.error(res.msg || '获取下载链接失败');
+      ElMessage.error(res.msg || "获取下载链接失败");
     }
   } catch (error) {
-    console.error('获取下载链接失败', error);
-    ElMessage.error('获取下载链接失败，请重试');
+    console.error("获取下载链接失败", error);
+    ElMessage.error("获取下载链接失败，请重试");
   }
 };
 
@@ -556,11 +754,12 @@ const currentTabCards = computed(() => {
 // 始终保持左右布局，左侧固定 200px
 // 动态计算主内容区的网格列
 const gridColumns = computed(() => {
-  return ["200px", "1fr"].join(" ");
+  // 左侧进度导航 + 中间填报总览 + 右侧栏目资料（常显）
+  return ["200px", "1fr", "480px"].join(" ");
 });
 
 // 存储滚动事件监听函数的引用，以便移除
-const scrollHandlerRef = ref<((() => void) | null)>(null);
+const scrollHandlerRef = ref<(() => void) | null>(null);
 
 // 设置卡片 DOM 引用
 const setCardRef = (cardId: string, el: any) => {
@@ -574,21 +773,21 @@ const setCardRef = (cardId: string, el: any) => {
 // 获取当前激活的 tab-pane 的滚动容器（和 survey 保持一致）
 const getScrollContainer = () => {
   // document 查找最稳妥
-  const viewTabs = document.querySelector('.view-tabs');
+  const viewTabs = document.querySelector(".view-tabs");
   if (!viewTabs) return null;
 
   // 获取所有 tab-pane，找到第一个可见的（就是当前激活的）
-  const tabPanes = viewTabs.querySelectorAll('.el-tab-pane');
+  const tabPanes = viewTabs.querySelectorAll(".el-tab-pane");
   if (tabPanes.length === 0) return null;
 
   // 优先找 is-active，找不到就找第一个可见的
   for (let pane of tabPanes) {
-    if (pane.classList.contains('is-active')) {
+    if (pane.classList.contains("is-active")) {
       return pane;
     }
     // 检查display是否不是none
     const style = window.getComputedStyle(pane);
-    if (style.display !== 'none') {
+    if (style.display !== "none") {
       return pane;
     }
   }
@@ -682,5 +881,5 @@ const handleExportExcel = async () => {
 </script>
 
 <style lang="scss" scoped>
-@import './index.scss';
+@import url("./index.scss");
 </style>
