@@ -20,11 +20,12 @@
 /** 按 userId 排除（主口径） */
 export const EXCLUDED_EMPLOYEE_USER_IDS = [
   "1926449443739600967", // 蒋子文
-  "1926449443739601873" // 外包设计（外包设计师系统账号）
+  "1926449443739601873", // 外包设计（外包设计师系统账号）
+  "1926449443739601745" // 夏莱（佩蒂智创杭州）
 ];
 
 /** 按姓名排除（兜底：无 userId、或 userId 与员工档案不同源的数据源，如积分记录） */
-export const EXCLUDED_EMPLOYEE_NAMES = ["蒋子文", "外包设计"];
+export const EXCLUDED_EMPLOYEE_NAMES = ["蒋子文", "外包设计", "夏莱"];
 
 /**
  * 按姓名强制排除（即使有 userId 也排除）
