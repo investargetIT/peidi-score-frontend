@@ -9,6 +9,11 @@ import { getRecordPage } from "@/api/pmApi";
 import { useI18n } from "vue-i18n";
 const { t } = useI18n();
 
+// 父组件传入的当前查看基地（基地 3 管理员可切换）；未传时沿用登录账号所属基地
+const props = defineProps<{
+  siteId?: string;
+}>();
+
 interface ExchangeItem {
   id?: string;
   createdAt?: string;
@@ -30,17 +35,21 @@ const exchangeList = ref<ExchangeItem[]>([]);
 const mySiteId = ref("");
 
 const fetchRecordPage = async () => {
-  // 按当前管理员所属基地导出，避免导出其他基地的兑换记录（dataSource 按用户所属基地过滤）
-  const site = await resolveUserSite();
-  mySiteId.value = site?.id || "";
-  if (!site) {
+  // 按当前查看基地导出，避免导出其他基地的兑换记录（dataSource 按基地过滤）
+  let siteId = props.siteId ? String(props.siteId) : "";
+  if (!siteId) {
+    const site = await resolveUserSite();
+    siteId = site?.id || "";
+  }
+  mySiteId.value = siteId;
+  if (!siteId) {
     exchangeList.value = [];
     return;
   }
   return getRecordPage({
     pageNo: 1,
     pageSize: 9999,
-    dataSource: site.id,
+    dataSource: siteId,
     searchStr: JSON.stringify([
       {
         searchName: "pointTypeId",

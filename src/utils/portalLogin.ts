@@ -46,19 +46,27 @@ async function bootstrapUserSession(
     return false;
   }
 
-  // 初始化用户配置信息 ddUserInfo（非阻塞，与原流程一致）
-  (getUserInfoData({ userId: userRes?.data?.id }) as Promise<ApiResult>).then(
-    res => {
-      if (res?.code === 200 && res?.data) {
-        const { hireDate, email } = res.data;
-        storageLocal().setItem("ddUserInfo", {
-          ...((storageLocal().getItem("ddUserInfo") as object) || {}),
-          hired_date: new Date(hireDate).getTime().toString(),
-          email
-        });
-      }
+  // 初始化用户配置信息 ddUserInfo：
+  // 1. 换号登录时不合并上一个账号的缓存（否则旧邮箱/姓名/手机号会串号）；
+  // 2. 等待新账号信息写入后再继续，避免布局组件挂载时读到旧缓存。
+  try {
+    const userInfoRes = (await getUserInfoData({
+      userId: userRes?.data?.id
+    })) as ApiResult;
+    if (userInfoRes?.code === 200 && userInfoRes?.data) {
+      const { hireDate, email } = userInfoRes.data;
+      storageLocal().setItem("ddUserInfo", {
+        ...(hireDate
+          ? { hired_date: new Date(hireDate).getTime().toString() }
+          : {}),
+        ...(email ? { email } : {})
+      });
+    } else {
+      storageLocal().removeItem("ddUserInfo");
     }
-  );
+  } catch {
+    storageLocal().removeItem("ddUserInfo");
+  }
 
   localStorage.setItem(
     "dataSource",

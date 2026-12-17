@@ -1,4 +1,5 @@
 import type { IconifyIcon } from "@iconify/vue";
+import { MENU_ICONS } from "@/utils/menuIcons";
 const { VITE_HIDE_HOME } = import.meta.env;
 
 export const routerArrays: Array<RouteConfigs> =
@@ -8,7 +9,7 @@ export const routerArrays: Array<RouteConfigs> =
           path: "/classify",
           meta: {
             title: "首页",
-            icon: "ep:home-filled"
+            icon: MENU_ICONS.dashboard
           }
         }
       ]

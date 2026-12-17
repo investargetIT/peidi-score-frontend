@@ -32,6 +32,7 @@ import {
 } from "@/utils/auth";
 import { UNLOGIN_URL_KEY, loginWithRememberedCreds } from "@/utils/portalLogin";
 import { canAccessRedeem } from "@/utils/permissionSettings";
+import { MENU_ICONS } from "@/utils/menuIcons";
 import i18n from "@/plugins/i18n";
 const { t } = i18n.global;
 
@@ -99,7 +100,7 @@ const routes = [
     redirect: "/history/index",
     component: Layout,
     meta: {
-      icon: "ep:document",
+      icon: MENU_ICONS.history,
       title: t("menu.pointshistory"),
       rank: 1
     },
@@ -111,7 +112,7 @@ const routes = [
         meta: {
           title: t("menu.pointshistory"),
           showParent: false,
-          icon: "ep:document"
+          icon: MENU_ICONS.history
         }
       }
     ]
@@ -122,7 +123,7 @@ const routes = [
     redirect: "/scoreRank/index",
     component: Layout,
     meta: {
-      icon: "ep:trophy",
+      icon: MENU_ICONS.rank,
       title: t("menu.pointsrank"),
       rank: 2
     },
@@ -134,7 +135,7 @@ const routes = [
         meta: {
           title: t("menu.pointsrank"),
           showParent: false,
-          icon: "ep:trophy"
+          icon: MENU_ICONS.rank
         }
       }
     ]
@@ -145,7 +146,7 @@ const routes = [
     redirect: "/redeem/index",
     component: Layout,
     meta: {
-      icon: "ri:gift-2-line",
+      icon: MENU_ICONS.redeem,
       title: t("menu.redeem"),
       rank: 3,
       // 菜单显隐由动态路由按白名单控制（见 router/utils.ts 的 canAccessRedeem），
@@ -160,7 +161,7 @@ const routes = [
         meta: {
           title: t("menu.redeem"),
           showParent: false,
-          icon: "ri:gift-2-line"
+          icon: MENU_ICONS.redeem
         }
       }
     ]
@@ -171,7 +172,7 @@ const routes = [
   //   redirect: "/task/index",
   //   component: Layout,
   //   meta: {
-  //     icon: "flowbite:address-book-outline",
+  //     icon: MENU_ICONS.task,
   //     title: t("menu.task"),
   //     rank: 3,
   //     showLink: isSiteHangzhou()
@@ -184,7 +185,7 @@ const routes = [
   //       meta: {
   //         title: t("menu.task"),
   //         showParent: false,
-  //         icon: "flowbite:address-book-outline"
+  //         icon: MENU_ICONS.task
   //       }
   //     }
   //   ]
@@ -195,7 +196,7 @@ const routes = [
   //   redirect: "/monitor/index",
   //   component: Layout,
   //   meta: {
-  //     icon: "ep:setting",
+  //     icon: MENU_ICONS.admin,
   //     title: t("menu.adminboard"),
   //     rank: 999, // 管理员设置 最后显示
   //     showLink: isAdmin()
@@ -208,7 +209,7 @@ const routes = [
   //       meta: {
   //         title: t("menu.adminboard"),
   //         showParent: false,
-  //         icon: "ep:setting"
+  //         icon: MENU_ICONS.admin
   //       }
   //     }
   //   ]
@@ -223,7 +224,7 @@ const routes = [
 //     redirect: "/monitor/index",
 //     component: Layout,
 //     meta: {
-//       icon: "ep:setting",
+//       icon: MENU_ICONS.admin,
 //       title: t("menu.adminboard"),
 //       rank: 0
 //     },
@@ -235,7 +236,7 @@ const routes = [
 //         meta: {
 //           title: t("menu.adminboard"),
 //           showParent: false,
-//           icon: "ep:setting"
+//           icon: MENU_ICONS.admin
 //         }
 //       }
 //     ]

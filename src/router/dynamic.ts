@@ -5,6 +5,7 @@
 import { router } from "./index";
 import { RouteRecordRaw } from "vue-router";
 import i18n from "@/plugins/i18n";
+import { MENU_ICONS } from "@/utils/menuIcons";
 import { usePermissionStoreHook } from "../store/modules/permission";
 const { t } = i18n.global;
 
@@ -18,7 +19,7 @@ const taskAdminRoutes: RouteRecordRaw[] = [
     redirect: "/task/index",
     component: () => import("@/layout/index.vue"),
     meta: {
-      icon: "flowbite:address-book-outline",
+      icon: MENU_ICONS.task,
       title: t("menu.task"),
       rank: 3
     },
@@ -30,7 +31,7 @@ const taskAdminRoutes: RouteRecordRaw[] = [
         meta: {
           title: t("menu.task"),
           showParent: false,
-          icon: "flowbite:address-book-outline"
+          icon: MENU_ICONS.task
         }
       }
     ]
@@ -45,7 +46,7 @@ const esgAdminRoutes: RouteRecordRaw[] = [
     redirect: "/esg/index",
     component: Layout,
     meta: {
-      icon: "ep:data-analysis",
+      icon: MENU_ICONS.esg,
       title: t("menu.esg"),
       rank: 4
     },
@@ -57,7 +58,7 @@ const esgAdminRoutes: RouteRecordRaw[] = [
         meta: {
           title: t("menu.esg"),
           showParent: false,
-          icon: "ep:data-analysis"
+          icon: MENU_ICONS.esg
         }
       }
     ]
@@ -72,7 +73,7 @@ const adminRoutes: RouteRecordRaw[] = [
     redirect: "/monitor/index",
     component: Layout,
     meta: {
-      icon: "ep:setting",
+      icon: MENU_ICONS.admin,
       title: t("menu.adminboard"),
       rank: 999 // 管理员设置 最后显示
     },
@@ -84,7 +85,7 @@ const adminRoutes: RouteRecordRaw[] = [
         meta: {
           title: t("menu.adminboard"),
           showParent: false,
-          icon: "ep:setting"
+          icon: MENU_ICONS.admin
         }
       }
     ]

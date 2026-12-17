@@ -7,7 +7,10 @@ import { storageLocal } from "@pureadmin/utils";
  */
 export const REDEEM_USER_IDS = [
   "1926449443739600965", // 沈皓钰
-  "1926449443739601629" // 杨世豪
+  "1926449443739601629", // 杨世豪
+  "1926449443739598909", // 周霖红
+  "1869688287188811777", // 廖丽萍
+  "1926449443739598850" // 黄琳艳
 ];
 
 /**
@@ -54,3 +57,10 @@ export const hasModulePermission = (module: string): boolean =>
  */
 export const canAccessRedeem = (): boolean =>
   process.env.NODE_ENV === "development" || hasModulePermission("redeem");
+
+/**
+ * 兑换页是否允许切换基地：
+ * 仅当前积分兑换白名单内人员可切换（不做开发环境放开，保证本地与线上权限一致），
+ * 其余员工即使后续开放了兑换页，也只能查看/兑换自己所属基地的商品。
+ */
+export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");

@@ -39,6 +39,27 @@ export const getCachedSiteId = (): string => {
 /** 当前登录用户是否佩蒂智创（杭州）基地（同步判断，仅用于界面显隐） */
 export const isHangzhouSiteUser = () => getCachedSiteId() === HANGZHOU_SITE_ID;
 
+/**
+ * 当前登录用户是否「基地 3 管理员」：
+ * 所属基地为 3，且在登录时拉取的 adminUser 枚举名单内（口径同 router/index.ts 的 isAdmin）。
+ * 只有这类账号允许在兑换相关页面切换基地。
+ */
+export const isHangzhouSiteAdmin = (): boolean => {
+  if (!isHangzhouSiteUser()) return false;
+  try {
+    const adminUserEnum = JSON.parse(
+      localStorage.getItem("adminUserEnum") || "[]"
+    );
+    const curUserInfo = JSON.parse(localStorage.getItem("esgUserInfo") || "{}");
+    if (!Array.isArray(adminUserEnum) || !curUserInfo?.userid) return false;
+    return adminUserEnum.some(
+      (item: any) => item?.value === curUserInfo.userid
+    );
+  } catch {
+    return false;
+  }
+};
+
 /** 基地枚举：[{ id, siteName }] */
 export const fetchSiteList = async (): Promise<
   Array<{ id: string; siteName: string }>

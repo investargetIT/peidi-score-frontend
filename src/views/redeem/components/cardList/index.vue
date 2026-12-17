@@ -2,6 +2,14 @@
 import { type getExchangeListItem } from "@/api/pmApi";
 import { useI18n } from "vue-i18n";
 import dayjs from "dayjs";
+import {
+  type ComponentPublicInstance,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  watch
+} from "vue";
 import { hasRedeemTime, isInRedeemTime, getRedeemTimeState } from "../../utils";
 
 const { t } = useI18n();
@@ -26,6 +34,11 @@ const props = defineProps({
   redeemingId: {
     type: [Number, String],
     default: null
+  },
+  // 当前登录账号所属基地 id：只能兑换该基地商品（基地 3 管理员切换查看其他基地时也受限）
+  redeemableSiteId: {
+    type: String,
+    default: ""
   }
 });
 
@@ -47,8 +60,14 @@ const pointsOf = (item: getExchangeListItem) =>
 const timeText = (time?: string) =>
   time ? dayjs(time).format("YYYY-MM-DD HH:mm") : t("redeem.unlimited");
 
-// 是否可兑换：未售罄、在兑换时间内且积分足够
+// 是否跨基地商品：跨基地只能查看，不能兑换
+const isCrossSite = (item: getExchangeListItem) =>
+  !!props.redeemableSiteId &&
+  String(item.dataSource) !== String(props.redeemableSiteId);
+
+// 是否可兑换：非跨基地、未售罄、在兑换时间内且积分足够
 const canRedeem = (item: getExchangeListItem) =>
+  !isCrossSite(item) &&
   !item.soldOut &&
   isInRedeemTime(item) &&
   props.redeemablePoints >= pointsOf(item);
@@ -93,6 +112,59 @@ const coverMaskText = (item: getExchangeListItem) => {
   if (state === "after") return t("redeem.endedShort");
   return "";
 };
+
+// 标题最多展示 3 行：仅在内容被截断时才启用 el-tooltip 展示完整标题
+const titleRefs = new Map<number, HTMLElement>();
+const titleOverflow = reactive<Record<number, boolean>>({});
+let titleResizeObserver: ResizeObserver | null = null;
+
+const measureTitleOverflow = () => {
+  titleRefs.forEach((el, id) => {
+    titleOverflow[id] = el.scrollHeight > el.clientHeight + 1;
+  });
+};
+
+const setTitleRef = (
+  id: number,
+  el: Element | ComponentPublicInstance | null
+) => {
+  const node = el instanceof HTMLElement ? el : null;
+  const prev = titleRefs.get(id);
+  if (prev === node) return;
+  if (prev) titleResizeObserver?.unobserve(prev);
+  if (node) {
+    titleRefs.set(id, node);
+    titleResizeObserver?.observe(node);
+  } else {
+    titleRefs.delete(id);
+    delete titleOverflow[id];
+  }
+  nextTick(measureTitleOverflow);
+};
+
+onMounted(() => {
+  if (typeof ResizeObserver !== "undefined") {
+    titleResizeObserver = new ResizeObserver(measureTitleOverflow);
+    titleRefs.forEach(el => titleResizeObserver?.observe(el));
+  }
+  nextTick(measureTitleOverflow);
+});
+
+watch(
+  () => props.source,
+  async () => {
+    await nextTick();
+    titleRefs.forEach(el => titleResizeObserver?.observe(el));
+    measureTitleOverflow();
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  titleResizeObserver?.disconnect();
+  titleResizeObserver = null;
+  titleRefs.clear();
+});
 </script>
 
 <template>
@@ -113,7 +185,15 @@ const coverMaskText = (item: getExchangeListItem) => {
           <span class="cover-mask-badge">{{ coverMaskText(item) }}</span>
         </div>
       </div>
-      <div class="goods-title" :title="item.title">{{ item.title }}</div>
+      <el-tooltip
+        :content="item.title"
+        :disabled="!titleOverflow[item.id]"
+        placement="top"
+      >
+        <div :ref="el => setTitleRef(item.id, el)" class="goods-title">
+          {{ item.title }}
+        </div>
+      </el-tooltip>
       <div class="goods-tags">
         <el-tag effect="plain" round>{{ item.category }}</el-tag>
         <el-tag
@@ -126,8 +206,15 @@ const coverMaskText = (item: getExchangeListItem) => {
         </el-tag>
       </div>
       <div v-if="hasRedeemTime(item)" class="goods-time">
-        {{ t("redeem.redeemTime") }}：{{ timeText(item.startTime) }} ~
-        {{ timeText(item.endTime) }}
+        <div class="goods-time-label">{{ t("redeem.redeemTime") }}</div>
+        <div class="goods-time-row">
+          <span class="goods-time-key">{{ t("redeem.timeStart") }}</span>
+          <span class="goods-time-value">{{ timeText(item.startTime) }}</span>
+        </div>
+        <div class="goods-time-row">
+          <span class="goods-time-key">{{ t("redeem.timeEnd") }}</span>
+          <span class="goods-time-value">{{ timeText(item.endTime) }}</span>
+        </div>
       </div>
       <div class="goods-stock">
         <span class="stock-label">{{ t("redeem.stock") }}：</span>
@@ -141,9 +228,16 @@ const coverMaskText = (item: getExchangeListItem) => {
           <span class="goods-unit">{{ t("redeem.points") }}</span>
         </div>
         <el-tooltip
-          :disabled="!(isStatusOk(item) && pointsInsufficient(item))"
+          :disabled="
+            !(
+              isCrossSite(item) ||
+              (isStatusOk(item) && pointsInsufficient(item))
+            )
+          "
           :content="
-            t('redeem.pointsInsufficientTip', { diff: pointsShort(item) })
+            isCrossSite(item)
+              ? t('redeem.crossSiteTip')
+              : t('redeem.pointsInsufficientTip', { diff: pointsShort(item) })
           "
           placement="top"
         >
@@ -165,8 +259,6 @@ const coverMaskText = (item: getExchangeListItem) => {
 </template>
 
 <style lang="scss" scoped>
-
-
 @media (width <= 768px) {
   .goods-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -180,7 +272,9 @@ const coverMaskText = (item: getExchangeListItem) => {
   .cover-mask-badge {
     width: 76px;
     height: 76px;
-    font-size: 16px;
+    padding: 6px;
+    font-size: 14px;
+    letter-spacing: 0.5px;
   }
 }
 
@@ -235,15 +329,16 @@ const coverMaskText = (item: getExchangeListItem) => {
 
 .goods-title {
   display: -webkit-box;
-  min-height: 40px;
+  min-height: 60px;
   margin-top: 10px;
   overflow: hidden;
   font-size: 15px;
   font-weight: 500;
   line-height: 20px;
   color: #0a0a0a;
+  word-break: break-word;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
 }
 
 .goods-tags {
@@ -257,7 +352,30 @@ const coverMaskText = (item: getExchangeListItem) => {
 .goods-time {
   margin-top: 6px;
   font-size: 12px;
+  line-height: 1.5;
   color: #909399;
+}
+
+.goods-time-label {
+  margin-bottom: 2px;
+  font-weight: 500;
+}
+
+.goods-time-row {
+  display: flex;
+  gap: 4px;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.goods-time-key {
+  flex: none;
+  color: #a8abb2;
+}
+
+.goods-time-value {
+  font-variant-numeric: tabular-nums;
+  color: #606266;
 }
 
 .goods-stock {
@@ -315,15 +433,20 @@ const coverMaskText = (item: getExchangeListItem) => {
 }
 
 .cover-mask-badge {
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 96px;
   height: 96px;
-  font-size: 20px;
+  padding: 8px;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1.25;
   color: #fff;
-  letter-spacing: 2px;
+  text-align: center;
+  letter-spacing: 1px;
+  overflow-wrap: break-word;
   background: rgb(0 0 0 / 60%);
   border: 2px solid rgb(255 255 255 / 70%);
   border-radius: 50%;

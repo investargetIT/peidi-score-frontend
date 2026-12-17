@@ -7,10 +7,39 @@
       <div class="bar-tip">{{ t("redeemMonitor.titleTip") }}</div>
     </div>
 
-    <!-- 当前所属基地：兑换历史固定只看本基地 -->
-    <div v-if="mySite?.siteName" class="my-site-bar">
-      <span class="my-site-label">{{ t("redeemMonitor.mySite") }}</span>
-      <el-tag effect="plain" round>{{ mySite.siteName }}</el-tag>
+    <!-- 当前基地：普通账号固定本基地；基地 3 管理员可切换 -->
+    <div v-if="mySite" class="my-site-bar">
+      <span class="my-site-icon">
+        <el-icon><Location /></el-icon>
+      </span>
+      <span class="my-site-label">{{
+        canSwitchSite
+          ? t("redeemMonitor.switchSite")
+          : t("redeemMonitor.mySite")
+      }}</span>
+      <el-select
+        v-if="canSwitchSite"
+        v-model="selectedSiteId"
+        class="my-site-select"
+        :style="{ '--site-select-width': siteSelectWidth }"
+        :placeholder="t('redeemManage.baseSitePlaceholder')"
+        @change="handleSiteChange"
+      >
+        <el-option
+          v-for="site in siteList"
+          :key="site.id"
+          :label="site.siteName"
+          :value="site.id"
+        />
+      </el-select>
+      <el-tag
+        v-else-if="mySite.siteName"
+        effect="plain"
+        round
+        class="my-site-tag"
+      >
+        {{ mySite.siteName }}
+      </el-tag>
     </div>
 
     <!-- 筛选 + 批量操作 工具栏 -->
@@ -59,7 +88,7 @@
             <el-icon class="el-icon--right"><Check /></el-icon>
             {{ t("redeemMonitor.batchPass") }}
           </el-button>
-          <ExHistoryExport />
+          <ExHistoryExport :site-id="mySiteId" />
         </Space>
       </div>
     </div>
@@ -252,10 +281,15 @@ import { computed, onMounted, reactive, ref, watch } from "vue";
 import { getRecordPage, updateRecord } from "@/api/pmApi";
 import dayjs from "dayjs";
 import { ElMessageBox } from "element-plus";
+import { Location } from "@element-plus/icons-vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
 import Avatar from "@/assets/user.jpg";
-import { resolveUserSite } from "@/utils/site";
+import {
+  fetchSiteList,
+  resolveUserSite,
+  isHangzhouSiteAdmin
+} from "@/utils/site";
 import ExHistoryExport from "./components/exHistoryExport.vue";
 
 const { t } = useI18n();
@@ -380,9 +414,27 @@ const handleSearchStr = () => {
   return JSON.stringify(searchStr);
 };
 
-// 当前管理员所属基地：兑换历史只展示本基地员工的兑换记录（不可切换）
+// 当前管理员所属基地：普通账号只能看本基地；基地 3 管理员可切换查看其他基地
 const mySite = ref<{ id: string; siteName: string } | null>(null);
-const mySiteId = computed(() => mySite.value?.id || "");
+// 基地 3 管理员才允许切换基地
+const canSwitchSite = isHangzhouSiteAdmin();
+// 基地枚举与当前选中的基地
+const siteList = ref<Array<{ id: string; siteName: string }>>([]);
+const selectedSiteId = ref("");
+const mySiteId = computed(() => selectedSiteId.value || mySite.value?.id || "");
+// 基地下拉宽度按最长基地名自适应，尽量完整展示名称
+const siteSelectWidth = computed(() => {
+  const maxLength = siteList.value.reduce(
+    (max, site) => Math.max(max, site.siteName?.length || 0),
+    0
+  );
+  return `${Math.min(Math.max(maxLength * 14 + 64, 168), 320)}px`;
+});
+// 切换基地：回到第一页重新拉取该基地的兑换记录
+const handleSiteChange = () => {
+  pagination.pageNo = 1;
+  fetchRecordPage();
+};
 // 重置搜索
 const handleReset = () => {
   searchForm.userName = "";
@@ -458,6 +510,10 @@ const fetchUpdateRecord = (data: any) => {
 onMounted(async () => {
   // 先确定当前管理员所属基地，再按基地拉取兑换记录
   mySite.value = await resolveUserSite();
+  if (canSwitchSite) {
+    siteList.value = await fetchSiteList();
+    selectedSiteId.value = mySite.value?.id || "";
+  }
   if (!mySite.value) {
     ElMessage.warning(t("redeemMonitor.siteNotFound"));
   }
@@ -538,7 +594,7 @@ const handleBatchPass = () => {
 </script>
 
 <style scoped>
-/* ===== 移动端适配 ===== */
+
 @media screen and (width <= 768px) {
   .exchange-history-card {
     padding: 16px 12px 12px;
@@ -684,6 +740,21 @@ const handleBatchPass = () => {
   }
 }
 
+@media screen and (width <= 768px) {
+  .my-site-bar {
+    display: flex;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 14px;
+  }
+
+  .my-site-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 .exchange-history-card {
   padding: 32px 32px 24px;
   background: #fff;
@@ -713,18 +784,84 @@ const handleBatchPass = () => {
   color: #606266;
 }
 
-/* 当前所属基地提示条 */
+/* 当前基地 / 基地切换 */
 .my-site-bar {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  gap: 10px;
   align-items: center;
-  margin-bottom: 12px;
+  padding: 5px 8px 5px 12px;
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.my-site-bar:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 4px 14px rgb(37 99 235 / 10%);
+}
+
+.my-site-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 50%;
 }
 
 .my-site-label {
-  font-size: 14px;
+  flex: none;
+  font-size: 13px;
   font-weight: 500;
+  color: #606266;
+  white-space: nowrap;
+}
+
+.my-site-select {
+  width: var(--site-select-width, 168px);
+  min-width: 168px;
+  max-width: 100%;
+}
+
+.my-site-select :deep(.el-select__wrapper) {
+  min-height: 30px;
+  padding: 0 10px;
+  font-weight: 600;
   color: #0a0a0a;
+  background: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: background 0.2s ease;
+}
+
+.my-site-select :deep(.el-select__wrapper:hover) {
+  background: #f5f7fa;
+}
+
+.my-site-select :deep(.el-select__wrapper.is-focused) {
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #bfdbfe inset;
+}
+
+.my-site-select :deep(.el-select__placeholder) {
+  font-weight: 600;
+  color: #0a0a0a;
+}
+
+.my-site-tag {
+  font-weight: 600;
+  color: #0a0a0a;
+  background: #f2f3f5;
+  border-color: transparent;
 }
 
 /* 筛选 + 批量操作 工具栏 */
@@ -924,4 +1061,6 @@ const handleBatchPass = () => {
 .no-border-table ::v-deep tr {
   background: #fff;
 }
+
+/* ===== 移动端适配 ===== */
 </style>

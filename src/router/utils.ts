@@ -32,6 +32,7 @@ const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
 // 动态路由
 import { getAsyncRoutes } from "@/api/routes";
 import { canAccessRedeem } from "@/utils/permissionSettings";
+import { MENU_ICONS } from "@/utils/menuIcons";
 
 function handRank(routeInfo: any) {
   const { name, path, parentId, meta } = routeInfo;
@@ -283,7 +284,7 @@ function initRouter() {
         redirect: "/monitor/index",
         component: Layout,
         meta: {
-          icon: "ep:setting",
+          icon: MENU_ICONS.admin,
           title: t("menu.adminboard"),
           rank: 999, // 管理员设置 最后显示
           showLink: isAdmin()
@@ -296,7 +297,7 @@ function initRouter() {
             meta: {
               title: t("menu.adminboard"),
               showParent: false,
-              icon: "ep:setting"
+              icon: MENU_ICONS.admin
             }
           }
         ]
@@ -307,7 +308,7 @@ function initRouter() {
         redirect: "/task/index",
         component: Layout,
         meta: {
-          icon: "flowbite:address-book-outline",
+          icon: MENU_ICONS.task,
           title: t("menu.task"),
           rank: 11,
           showLink: isSiteHangzhou()
@@ -321,7 +322,7 @@ function initRouter() {
             meta: {
               title: t("menu.task"),
               showParent: false,
-              icon: "flowbite:address-book-outline"
+              icon: MENU_ICONS.task
             }
           }
         ]
@@ -336,7 +337,7 @@ function initRouter() {
         redirect: "/redeem/index",
         component: Layout,
         meta: {
-          icon: "ri:gift-2-line",
+          icon: MENU_ICONS.redeem,
           title: t("menu.redeem"),
           rank: 3,
           showLink: true
@@ -349,7 +350,7 @@ function initRouter() {
             meta: {
               title: t("menu.redeem"),
               showParent: false,
-              icon: "ri:gift-2-line"
+              icon: MENU_ICONS.redeem
             }
           }
         ]

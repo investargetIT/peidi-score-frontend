@@ -405,7 +405,7 @@ const isDingUser = computed(() => {
             <span>{{ name || nameFromDataSource }}</span>
           </el-form-item>
           <el-form-item :label="t('navbar.email')">
-            <span>{{ email }}</span>
+            <span>{{ email || emailFromDataSource }}</span>
           </el-form-item>
           <el-form-item :label="t('navbar.hiredDate')">
             <span>{{
@@ -484,8 +484,6 @@ const isDingUser = computed(() => {
 </template>
 
 <style lang="scss" scoped>
-
-
 /* 移动端：隐藏邮箱副标题，压缩尺寸保证不溢出 */
 @media screen and (width <= 768px) {
   .user-email {

@@ -2,6 +2,7 @@ const { VITE_HIDE_HOME } = import.meta.env;
 const Layout = () => import("@/layout/index.vue");
 import cateIcon from "../../assets/png/cateIcon.png";
 import i18n from "@/plugins/i18n";
+import { MENU_ICONS } from "@/utils/menuIcons";
 const { t } = i18n.global;
 export default {
   path: "/",
@@ -9,7 +10,7 @@ export default {
   redirect: "/index",
   component: Layout,
   meta: {
-    icon: "prime:box",
+    icon: MENU_ICONS.dashboard,
     title: t("menu.dashboard"),
     rank: 0
   },

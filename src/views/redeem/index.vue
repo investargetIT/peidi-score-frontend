@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
 import type { TabsPaneContext } from "element-plus";
+import { Location, Refresh } from "@element-plus/icons-vue";
 import CardList from "./components/cardList/index.vue";
 import {
   getExchangeList,
@@ -10,7 +11,8 @@ import {
 } from "@/api/pmApi.js";
 import { message } from "@/utils/message";
 import { storageLocal } from "@pureadmin/utils";
-import { resolveUserSite } from "@/utils/site";
+import { resolveUserSite, fetchSiteList } from "@/utils/site";
+import { canSwitchRedeemSite } from "@/utils/permissionSettings";
 import { ElMessageBox } from "element-plus";
 import { useI18n } from "vue-i18n";
 import { isInRedeemTime, getRedeemTimeState } from "./utils";
@@ -27,10 +29,31 @@ const onlyRedeemable = ref(false);
 
 // 当前登录用户所属基地：{ id, siteName }。id 即商品 dataSource，拿不到则只展示空态
 const mySite = ref<{ id: string; siteName: string } | null>(null);
+// 仅积分兑换白名单人员可切换查看的基地；其余员工始终为 mySite
+const canSwitchSite = canSwitchRedeemSite();
+const siteList = ref<Array<{ id: string; siteName: string }>>([]);
+const selectedSiteId = ref("");
+const selectedSite = computed(() => {
+  if (!canSwitchSite) return mySite.value;
+  return (
+    siteList.value.find(site => site.id === selectedSiteId.value) ||
+    mySite.value
+  );
+});
+// 下拉宽度按最长基地名自适应，尽量完整展示基地名称（移动端由媒体查询改为整行）
+const siteSelectWidth = computed(() => {
+  const maxLength = siteList.value.reduce(
+    (max, site) => Math.max(max, site.siteName?.length || 0),
+    0
+  );
+  return `${Math.min(Math.max(maxLength * 14 + 64, 168), 320)}px`;
+});
 
 // 首次加载 loading（骨架屏） + 兑换中的按钮 loading
 const pageLoading = ref(false);
 const redeemingId = ref<number | string | null>(null);
+// 页面刷新 loading
+const refreshLoading = ref(false);
 
 // 计算属性 -根据activeName获取对应的source
 const source = computed(() => {
@@ -46,7 +69,7 @@ const handleClick = (tab: TabsPaneContext, event: Event) => {
 //#region 请求逻辑
 // 获取兑换列表（分页接口，这里一次取全量后按类目分组）
 const fetchExchangeList = () => {
-  const siteId = mySite.value?.id || "";
+  const siteId = selectedSite.value?.id || "";
   // 没有归属基地时不请求全量，避免把别的基地商品展示给用户
   if (!siteId) {
     sourceData.value = {};
@@ -145,6 +168,11 @@ const applyRedeemPoints = async (redeemId: number | string) => {
 
 // 兑换商品
 const handleRedeem = (item: getExchangeListItem) => {
+  // 基地 3 管理员可以切换查看其他基地商品，但只能兑换自己所属基地的商品
+  if (String(item.dataSource) !== String(mySite.value?.id ?? "")) {
+    message(t("redeem.crossSiteNotAllowed"), { type: "error" });
+    return;
+  }
   // 已售罄
   if (item.soldOut) {
     message(t("redeem.soldOut"), { type: "error" });
@@ -184,11 +212,41 @@ const handleRedeem = (item: getExchangeListItem) => {
     });
 };
 
+// 全量刷新当前页面数据：重新解析基地/基地枚举/个人积分/兑换商品，
+// 兑换临近开始或结束时员工可直接点刷新，无需整页刷新浏览器
+const refreshPage = async () => {
+  if (refreshLoading.value || pageLoading.value) return;
+  refreshLoading.value = true;
+  try {
+    const ownSite = await resolveUserSite();
+    mySite.value = ownSite;
+    if (canSwitchSite) {
+      siteList.value = await fetchSiteList();
+      const stillExists = siteList.value.some(
+        site => site.id === selectedSiteId.value
+      );
+      if (!stillExists) selectedSiteId.value = ownSite?.id || "";
+    } else {
+      selectedSiteId.value = ownSite?.id || "";
+    }
+    if (!ownSite) {
+      message(t("redeem.siteNotFound"), { type: "warning" });
+    }
+    await Promise.all([fetchUserInfo(), fetchExchangeList()]);
+  } finally {
+    refreshLoading.value = false;
+  }
+};
+
 onMounted(async () => {
   pageLoading.value = true;
   try {
     // 先定位当前用户所属基地，再按基地拉取可兑换商品
     mySite.value = await resolveUserSite();
+    selectedSiteId.value = mySite.value?.id || "";
+    if (canSwitchSite) {
+      siteList.value = await fetchSiteList();
+    }
     if (!mySite.value) {
       message(t("redeem.siteNotFound"), { type: "warning" });
     }
@@ -217,10 +275,21 @@ onMounted(async () => {
           <span class="peidi-redeem-points">{{ points[1] }}</span>
         </span>
       </div>
-      <label class="only-redeemable">
-        <el-switch v-model="onlyRedeemable" />
-        <span>{{ t("redeem.onlyRedeemable") }}</span>
-      </label>
+      <div class="redeem-header-actions">
+        <el-button
+          class="redeem-refresh-btn"
+          :icon="Refresh"
+          :loading="refreshLoading"
+          round
+          @click="refreshPage"
+        >
+          {{ t("redeem.refresh") }}
+        </el-button>
+        <label class="only-redeemable">
+          <el-switch v-model="onlyRedeemable" />
+          <span>{{ t("redeem.onlyRedeemable") }}</span>
+        </label>
+      </div>
     </div>
 
     <!-- 首次加载：骨架屏（不使用整页遮罩） -->
@@ -244,10 +313,37 @@ onMounted(async () => {
     />
 
     <template v-else>
-      <!-- 当前所属基地：只展示该基地可兑换的商品 -->
-      <div v-if="mySite.siteName" class="my-site-bar">
-        <span class="my-site-label">{{ t("redeem.mySite") }}</span>
-        <el-tag effect="plain" round>{{ mySite.siteName }}</el-tag>
+      <!-- 当前基地：普通账号固定所属基地，基地 3 管理员可切换 -->
+      <div v-if="selectedSite?.siteName || canSwitchSite" class="my-site-bar">
+        <span class="my-site-icon">
+          <el-icon><Location /></el-icon>
+        </span>
+        <span class="my-site-label">{{
+          canSwitchSite ? t("redeem.switchSite") : t("redeem.mySite")
+        }}</span>
+        <el-select
+          v-if="canSwitchSite"
+          v-model="selectedSiteId"
+          class="my-site-select"
+          :style="{ '--site-select-width': siteSelectWidth }"
+          :placeholder="t('redeem.switchSite')"
+          @change="fetchExchangeList"
+        >
+          <el-option
+            v-for="site in siteList"
+            :key="site.id"
+            :label="site.siteName"
+            :value="site.id"
+          />
+        </el-select>
+        <el-tag
+          v-else-if="selectedSite?.siteName"
+          effect="plain"
+          round
+          class="my-site-tag"
+        >
+          {{ selectedSite.siteName }}
+        </el-tag>
       </div>
 
       <el-tabs
@@ -265,6 +361,7 @@ onMounted(async () => {
           <CardList
             :source="source"
             :redeemablePoints="points[1]"
+            :redeemableSiteId="mySite?.id || ''"
             :handleRedeem="handleRedeem"
             :redeemingId="redeemingId"
           />
@@ -289,20 +386,106 @@ onMounted(async () => {
   .skeleton-img {
     height: 130px;
   }
+
+  .redeem-header-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
 }
 
-/* 当前所属基地提示条 */
+@media (width <= 768px) {
+  .my-site-bar {
+    display: flex;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 14px;
+  }
+
+  .my-site-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+/* 当前基地 / 基地切换 */
 .my-site-bar {
-  display: flex;
-  gap: 8px;
+  display: inline-flex;
+  gap: 10px;
   align-items: center;
-  margin-bottom: 12px;
+  padding: 5px 8px 5px 12px;
+  margin-bottom: 18px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.my-site-bar:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 4px 14px rgb(37 99 235 / 10%);
+}
+
+.my-site-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 50%;
 }
 
 .my-site-label {
-  font-size: 14px;
+  flex: none;
+  font-size: 13px;
   font-weight: 500;
+  color: #606266;
+  white-space: nowrap;
+}
+
+.my-site-select {
+  width: var(--site-select-width, 168px);
+  min-width: 168px;
+  max-width: 100%;
+}
+
+.my-site-select :deep(.el-select__wrapper) {
+  min-height: 30px;
+  padding: 0 10px;
+  font-weight: 600;
   color: #0a0a0a;
+  background: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: background 0.2s ease;
+}
+
+.my-site-select :deep(.el-select__wrapper:hover) {
+  background: #f5f7fa;
+}
+
+.my-site-select :deep(.el-select__wrapper.is-focused) {
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #bfdbfe inset;
+}
+
+.my-site-select :deep(.el-select__placeholder) {
+  font-weight: 600;
+  color: #0a0a0a;
+}
+
+.my-site-tag {
+  font-weight: 600;
+  color: #0a0a0a;
+  background: #f2f3f5;
+  border-color: transparent;
 }
 
 .site-empty {
@@ -317,6 +500,16 @@ onMounted(async () => {
   color: #0a0a0a;
   cursor: pointer;
   user-select: none;
+}
+
+.redeem-header-actions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.redeem-refresh-btn {
+  font-weight: 500;
 }
 
 .peidi-redeem-title {

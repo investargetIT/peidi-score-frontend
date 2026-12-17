@@ -7,6 +7,39 @@
       <div class="bar-tip">{{ t("redeemManage.goodsTip") }}</div>
     </div>
 
+    <!-- 当前基地：普通账号固定所属基地，基地 3 管理员可切换 -->
+    <div v-if="canSwitchSite || mySite?.siteName" class="my-site-bar">
+      <span class="my-site-icon">
+        <el-icon><Location /></el-icon>
+      </span>
+      <span class="my-site-label">{{
+        canSwitchSite ? t("redeemManage.switchSite") : t("redeemManage.mySite")
+      }}</span>
+      <el-select
+        v-if="canSwitchSite"
+        v-model="searchForm.dataSource"
+        class="my-site-select"
+        :style="{ '--site-select-width': siteSelectWidth }"
+        :placeholder="t('redeemManage.baseSitePlaceholder')"
+        @change="handleSiteChange"
+      >
+        <el-option
+          v-for="site in siteList"
+          :key="site.id"
+          :label="site.siteName"
+          :value="Number(site.id)"
+        />
+      </el-select>
+      <el-tag
+        v-else-if="mySite?.siteName"
+        effect="plain"
+        round
+        class="my-site-tag"
+      >
+        {{ mySite.siteName }}
+      </el-tag>
+    </div>
+
     <!-- 筛选 + 操作工具栏 -->
     <div class="filter-bar">
       <el-form :model="searchForm" inline class="filter-form">
@@ -25,21 +58,6 @@
             :placeholder="t('redeemManage.categoryPlaceholder')"
             @keyup.enter="handleSearch"
           />
-        </el-form-item>
-        <el-form-item class="filter-item" :label="t('redeemManage.baseSite')">
-          <el-select
-            v-model="searchForm.dataSource"
-            disabled
-            :placeholder="t('redeemManage.baseSitePlaceholder')"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="site in siteList"
-              :key="site.id"
-              :label="site.siteName"
-              :value="Number(site.id)"
-            />
-          </el-select>
         </el-form-item>
         <el-form-item class="filter-item filter-item-actions">
           <el-button type="primary" :icon="Search" @click="handleSearch">
@@ -213,7 +231,7 @@
           />
         </el-form-item>
         <el-form-item :label="t('redeemManage.baseSite')" required>
-          <!-- 基地固定为登录账号所属基地：不允许跨基地维护商品 -->
+          <!-- 基地跟随上方筛选：基地 3 管理员切换后，新增/编辑均落在当前选中的基地 -->
           <el-select
             v-model="form.dataSource"
             disabled
@@ -323,6 +341,7 @@ import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   Edit,
+  Location,
   Plus,
   Refresh,
   RefreshLeft,
@@ -338,7 +357,11 @@ import {
   updateRedeemGoods,
   updateRedeemStatus
 } from "@/api/pmApi";
-import { fetchSiteList, resolveUserSite } from "@/utils/site";
+import {
+  fetchSiteList,
+  resolveUserSite,
+  isHangzhouSiteAdmin
+} from "@/utils/site";
 
 const { t } = useI18n();
 
@@ -351,8 +374,11 @@ const loading = ref(false);
 // 基地枚举（GET /user/site）：[{ id, siteName }]，id 即商品 dataSource
 const siteList = ref<Array<{ id: string; siteName: string }>>([]);
 
-// 当前登录账号所属基地：列表与新增/编辑都锁定在该基地，不允许跨基地维护
+// 当前登录账号所属基地：普通账号的列表与新增/编辑都锁定在该基地；
+// 基地 3 管理员可在上方筛选切换要维护的基地
 const mySite = ref<{ id: string; siteName: string } | null>(null);
+// 基地 3 管理员才允许切换基地
+const canSwitchSite = isHangzhouSiteAdmin();
 
 // dataSource（基地 id）→ 基地名称
 const siteName = (id?: number | string | null) => {
@@ -365,7 +391,7 @@ const loadSiteContext = async () => {
   const [sites, site] = await Promise.all([fetchSiteList(), resolveUserSite()]);
   siteList.value = sites;
   mySite.value = site;
-  // 默认（且固定）筛选为登录账号所在基地
+  // 默认筛选为登录账号所在基地；基地 3 管理员随后可自行切换
   searchForm.dataSource = site ? Number(site.id) : null;
   if (!site) {
     ElMessage.warning(t("redeemManage.siteNotFound"));
@@ -388,6 +414,21 @@ const searchForm = reactive({
   dataSource: null as number | null
 });
 
+// 当前正在维护的基地 id：普通账号固定为登录账号所属基地，基地 3 管理员取筛选里选中的基地
+const currentSiteId = computed(() => {
+  const id = canSwitchSite ? searchForm.dataSource : mySite.value?.id;
+  return id != null && id !== "" ? String(id) : "";
+});
+
+// 基地下拉宽度按最长基地名自适应，尽量完整展示名称
+const siteSelectWidth = computed(() => {
+  const maxLength = siteList.value.reduce(
+    (max, site) => Math.max(max, site.siteName?.length || 0),
+    0
+  );
+  return `${Math.min(Math.max(maxLength * 14 + 64, 168), 320)}px`;
+});
+
 const dialogVisible = ref(false);
 const isEdit = ref(false);
 const submitting = ref(false);
@@ -408,7 +449,7 @@ const form = reactive({
   endTime: ""
 });
 
-// 新增/编辑商品的基地固定为登录账号所属基地（见 loadSiteContext）
+// 新增/编辑商品的基地跟随当前选中的维护基地（见 currentSiteId）
 
 // 图片地址：后端可能直接返回带签名的完整 URL，http(s) 开头原样使用
 const imgUrl = (path?: string) => {
@@ -441,7 +482,7 @@ const previewSrc = computed(() => {
   return existingImageUrl.value ? imgUrl(existingImageUrl.value) : "";
 });
 
-// 组装查询参数：始终带登录账号所属基地，服务端只返回本基地商品
+// 组装查询参数：始终带当前维护的基地，服务端只返回该基地商品
 const buildParams = () => {
   const params: any = {
     pageNo: pagination.pageNo,
@@ -449,14 +490,13 @@ const buildParams = () => {
   };
   if (searchForm.keyword) params.keyword = searchForm.keyword.trim();
   if (searchForm.category) params.category = searchForm.category.trim();
-  const siteId = mySite.value?.id ?? searchForm.dataSource;
-  if (siteId != null && siteId !== "") params.dataSource = Number(siteId);
+  if (currentSiteId.value) params.dataSource = Number(currentSiteId.value);
   return params;
 };
 
 const fetchGoods = () => {
-  // 未拿到登录账号所属基地：不请求全量，避免把其他基地商品展示出来
-  if (!mySite.value) {
+  // 未拿到当前维护基地：不请求全量，避免把其他基地商品展示出来
+  if (!currentSiteId.value) {
     goodsList.value = [];
     pagination.total = 0;
     return;
@@ -466,8 +506,8 @@ const fetchGoods = () => {
     .then((res: any) => {
       if (res.code === 200) {
         const records: any[] = res.data?.records || [];
-        const siteId = String(mySite.value.id);
-        // 兜底：服务端 dataSource 过滤失效时，仍只保留本基地商品
+        const siteId = currentSiteId.value;
+        // 兜底：服务端 dataSource 过滤失效时，仍只保留当前基地商品
         goodsList.value = records.filter(
           (item: any) => String(item.dataSource) === siteId
         );
@@ -496,8 +536,16 @@ const handleSearch = () => {
 const handleReset = () => {
   searchForm.keyword = "";
   searchForm.category = "";
-  // 基地筛选不可改，重置时保持登录账号所属基地
-  searchForm.dataSource = mySite.value ? Number(mySite.value.id) : null;
+  // 基地筛选：普通账号保持登录账号所属基地；基地 3 管理员保留当前选中的基地
+  if (!canSwitchSite) {
+    searchForm.dataSource = mySite.value ? Number(mySite.value.id) : null;
+  }
+  pagination.pageNo = 1;
+  fetchGoods();
+};
+
+// 切换维护基地：回到第一页重新拉取该基地商品
+const handleSiteChange = () => {
   pagination.pageNo = 1;
   fetchGoods();
 };
@@ -519,7 +567,7 @@ const resetForm = () => {
   form.title = "";
   form.category = "";
   form.pointsChange = 1;
-  form.dataSource = mySite.value ? Number(mySite.value.id) : null;
+  form.dataSource = currentSiteId.value ? Number(currentSiteId.value) : null;
   form.cnt = null;
   form.startTime = "";
   form.endTime = "";
@@ -543,9 +591,9 @@ const openEdit = (row: any) => {
   form.title = row.title || "";
   form.category = row.category || "";
   form.pointsChange = Math.abs(Number(row.pointsChange) || 0) || 1;
-  // 基地固定为登录账号所属基地；列表已按基地过滤，这里不再回填其他基地
-  form.dataSource = mySite.value
-    ? Number(mySite.value.id)
+  // 基地跟随当前维护基地；列表已按基地过滤，这里不再回填其他基地
+  form.dataSource = currentSiteId.value
+    ? Number(currentSiteId.value)
     : row.dataSource != null
       ? Number(row.dataSource)
       : null;
@@ -839,6 +887,21 @@ onMounted(async () => {
   }
 }
 
+@media screen and (width <= 768px) {
+  .my-site-bar {
+    display: flex;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 14px;
+  }
+
+  .my-site-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
 .exchange-history-card {
   padding: 32px 32px 24px;
   background: #fff;
@@ -866,6 +929,86 @@ onMounted(async () => {
   font-size: 14px;
   line-height: 1.6;
   color: #606266;
+}
+
+/* 当前基地 / 基地切换 */
+.my-site-bar {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  padding: 5px 8px 5px 12px;
+  margin-bottom: 16px;
+  background: #fff;
+  border: 1px solid #ebeef5;
+  border-radius: 999px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 4%);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.my-site-bar:hover {
+  border-color: #c7d2fe;
+  box-shadow: 0 4px 14px rgb(37 99 235 / 10%);
+}
+
+.my-site-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 14px;
+  color: #2563eb;
+  background: #eff6ff;
+  border-radius: 50%;
+}
+
+.my-site-label {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #606266;
+  white-space: nowrap;
+}
+
+.my-site-select {
+  width: var(--site-select-width, 168px);
+  min-width: 168px;
+  max-width: 100%;
+}
+
+.my-site-select :deep(.el-select__wrapper) {
+  min-height: 30px;
+  padding: 0 10px;
+  font-weight: 600;
+  color: #0a0a0a;
+  background: transparent;
+  border-radius: 999px;
+  box-shadow: none;
+  transition: background 0.2s ease;
+}
+
+.my-site-select :deep(.el-select__wrapper:hover) {
+  background: #f5f7fa;
+}
+
+.my-site-select :deep(.el-select__wrapper.is-focused) {
+  background: #eff6ff;
+  box-shadow: 0 0 0 1px #bfdbfe inset;
+}
+
+.my-site-select :deep(.el-select__placeholder) {
+  font-weight: 600;
+  color: #0a0a0a;
+}
+
+.my-site-tag {
+  font-weight: 600;
+  color: #0a0a0a;
+  background: #f2f3f5;
+  border-color: transparent;
 }
 
 /* 工具栏 */
@@ -987,6 +1130,13 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.stock-field :deep(.el-input-number) {
+  width: 200px;
+  max-width: 100%;
 }
 
 .image-upload-actions {

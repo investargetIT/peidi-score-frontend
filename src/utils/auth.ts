@@ -214,6 +214,8 @@ export function removeToken() {
   storageLocal().removeItem(userKey);
   storageLocal().removeItem(dataSourceKey);
   storageLocal().removeItem("curUserAvatar");
+  // 用户档案缓存与账号绑定，退出/换号时必须一起清理，避免下一个账号沿用旧邮箱/姓名等
+  storageLocal().removeItem("ddUserInfo");
 }
 
 /** 格式化token（jwt格式） */
