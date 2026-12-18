@@ -1516,7 +1516,7 @@ const handleFileUpload = async (options, field) => {
   const { file } = options;
   const formData = new FormData();
 
-  const { renamedFile } = createRenamedFile(file);
+  const { newFileName, renamedFile } = createRenamedFile(file);
   formData.append("file", renamedFile);
 
   const loading = ElLoading.service({
