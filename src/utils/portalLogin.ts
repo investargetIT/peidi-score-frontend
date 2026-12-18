@@ -25,11 +25,18 @@ type ApiResult<T = any> = {
   data: T;
 };
 
-/** 跳转统一登录门户（携带当前地址作为回跳 source） */
+/**
+ * 跳转统一登录门户。
+ * 门户登录成功后会把 key1/key2/key3 以 `?key1=...&key2=...&key3=...` 拼接回
+ * source 地址，因此 source 必须是应用的登录回调页 `#/login_`，否则参数会挂在
+ * 业务页面的 hash 上、登录回调组件收不到，导致在业务页和门户之间反复横跳。
+ * 登录成功后要回跳的业务地址已记录在 `UNLOGIN_URL_KEY`（navigateAfterLogin 使用）。
+ */
 export function redirectToWebLogin(): void {
   // 拼接时间戳，避免缓存问题
   const timestamp = new Date().getTime();
-  window.location.href = `https://login.peidigroup.cn/${timestamp}/#/login?source=${encryptMessage(window.location.href)}`;
+  const callbackUrl = `${window.location.origin}${window.location.pathname}#/login_`;
+  window.location.href = `https://login.peidigroup.cn/${timestamp}/#/login?source=${encryptMessage(callbackUrl)}`;
 }
 
 /**

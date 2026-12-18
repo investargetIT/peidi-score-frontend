@@ -57,6 +57,38 @@ export function getToken(): DataInfo<number> {
 }
 
 /**
+ * 当前是否存在有效的 token（用于路由守卫判断登录态）。
+ * 注意不能只看 `user-info` / `multiple-tabs`：token 只有 1 天有效期，
+ * 而「记住我」的 `multiple-tabs` cookie 和 `user-info` 可能存活更久，
+ * 只看它们会把已过期的登录态误判为已登录。
+ */
+export function hasValidToken(): boolean {
+  const token = getToken();
+  if (!token?.accessToken) return false;
+  const expires = Number(token.expires);
+  return !Number.isFinite(expires) || expires <= 0 || expires > Date.now();
+}
+
+/**
+ * 判断当前登录态是否完整可用。
+ * - token 仍在有效期内；
+ * - `user-info` 存在；
+ * - `dataSource` 用户数据存在（登录初始化时写入，用户姓名/ID、权限等都依赖它）。
+ *
+ * 仅清空 localStorage 或仅残留 sessionStorage token（如未勾选「记住我」的会话）
+ * 时，属于不完整的半登录态，应回到登录流程而不是继续停留在页面。
+ */
+export function hasLoginSession(): boolean {
+  if (!hasValidToken() || !getUserInfo()) return false;
+  try {
+    const dataSource = JSON.parse(localStorage.getItem(dataSourceKey) || "{}");
+    return !!(dataSource && (dataSource.id != null || dataSource.username));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * 获取当前登录用户的`user-info`：先读会话级（未勾选"记住我"），再读持久化（勾选"记住我"）。
  * 统一从此处读取，避免各处直接读`localStorage`导致会话级登录态取不到。
  */

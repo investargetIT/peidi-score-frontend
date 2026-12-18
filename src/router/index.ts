@@ -27,10 +27,15 @@ import {
 import {
   type DataInfo,
   getUserInfo,
+  hasLoginSession,
   removeToken,
   multipleTabsKey
 } from "@/utils/auth";
-import { UNLOGIN_URL_KEY, loginWithRememberedCreds } from "@/utils/portalLogin";
+import {
+  UNLOGIN_URL_KEY,
+  loginWithRememberedCreds,
+  redirectToWebLogin
+} from "@/utils/portalLogin";
 import { canAccessRedeem } from "@/utils/permissionSettings";
 import { MENU_ICONS } from "@/utils/menuIcons";
 import i18n from "@/plugins/i18n";
@@ -327,7 +332,7 @@ router.beforeEach((to: ToRouteType, _from, next) => {
   function toCorrectRoute() {
     whiteList.includes(to.fullPath) ? next(_from.fullPath) : next();
   }
-  if (Cookies.get(multipleTabsKey) && userInfo) {
+  if (Cookies.get(multipleTabsKey) && userInfo && hasLoginSession()) {
     // 「积分兑换」白名单控制：非白名单用户即使手动输入地址也进不去
     if (to.path.startsWith("/redeem") && !canAccessRedeem()) {
       NProgress.done();
@@ -398,6 +403,8 @@ router.beforeEach((to: ToRouteType, _from, next) => {
     }
     // 记录用户访问的URL，用于登录后重定向（排除白名单路由）
     localStorage.setItem(UNLOGIN_URL_KEY, to.fullPath);
+    // 先清掉残留的半登录态（如只剩 sessionStorage token / Cookie），避免静默登录时携带旧 token
+    removeToken();
     // 无登录态时：有「记住我」凭据则静默登录，免去跳转登录门户
     loginWithRememberedCreds().then(ok => {
       if (ok) {
@@ -406,7 +413,13 @@ router.beforeEach((to: ToRouteType, _from, next) => {
         return;
       }
       removeToken();
-      next({ path: "/login" });
+      // 钉钉环境走本地 /login 自动免登；普通浏览器直接跳统一登录门户
+      if (navigator.userAgent.includes("DingTalk")) {
+        next({ path: "/login" });
+        return;
+      }
+      next(false);
+      redirectToWebLogin();
     });
   }
 });

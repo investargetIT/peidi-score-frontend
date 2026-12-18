@@ -127,6 +127,7 @@
 import { computed, ref } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
+import { clearRememberedCreds, removeToken } from "@/utils/auth";
 import {
   EditPen,
   Document,
@@ -158,6 +159,9 @@ const handleExit = async () => {
 
     // 暴力退出 清空cookie
     localStorage.setItem("pridi-unLoginUrl", "/pdesg/home");
+    // 清除"记住我"凭据与会话级登录态，否则会立刻被自动登录回来，退不掉
+    clearRememberedCreds();
+    removeToken();
     document.cookie.split(";").forEach(cookie => {
       document.cookie = cookie
         .replace(/^ +/, "")

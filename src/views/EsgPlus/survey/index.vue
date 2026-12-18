@@ -1527,6 +1527,15 @@ const handleFileUpload = async (options, field) => {
 
   try {
     const res = await uploadEsgFile(formData);
+    // 调试：打印上传接口返回结果，便于定位 200 仍失败的问题
+    const resText = typeof res === "string" ? res : JSON.stringify(res);
+    console.log("[ESG上传] 接口返回:", res);
+    ElMessage({
+      type: "info",
+      message: `上传返回：${resText}`,
+      duration: 8000,
+      showClose: true
+    });
     if (res.success && res.data) {
       // 移除el-upload自动添加的原始文件（因为我们已经自定义列表，避免重复）
       const rawIndex = field.fileList.findIndex(
@@ -1556,7 +1565,16 @@ const handleFileUpload = async (options, field) => {
       ElMessage.error(res.msg || "上传失败，请重试");
     }
   } catch (error) {
-    console.error("上传文件失败", error);
+    const errStatus = error?.response?.status;
+    const errData = error?.response?.data;
+    console.error(
+      "[ESG上传] 上传文件失败:",
+      error,
+      "status:",
+      errStatus,
+      "response:",
+      errData
+    );
     // 上传失败也要移除自动添加的文件
     const rawIndex = field.fileList.findIndex(
       item => item.name === file.name && item.status === "ready"
@@ -1564,7 +1582,9 @@ const handleFileUpload = async (options, field) => {
     if (rawIndex !== -1) {
       field.fileList.splice(rawIndex, 1);
     }
-    ElMessage.error("上传失败，请检查网络连接后重试");
+    ElMessage.error(
+      `上传失败：${error?.message || "未知错误"}${errStatus ? `（HTTP ${errStatus}）` : ""}${errData ? ` ${typeof errData === "string" ? errData : JSON.stringify(errData)}` : ""}`
+    );
   } finally {
     loading.close();
   }

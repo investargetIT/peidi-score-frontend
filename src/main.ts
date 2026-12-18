@@ -24,6 +24,7 @@ import "./assets/iconfont/iconfont.css";
 import en from "./locales/en.json";
 import zh from "./locales/zh.json";
 import { createI18n } from "vue-i18n";
+import { setupVersionCheck } from "@/utils/versionCheck";
 
 // 导入自定义el-tabs样式
 import "./style/pd-el-tabs.scss";
@@ -82,4 +83,6 @@ getPlatformConfig(app).then(async config => {
   // .use(PureDescriptions)
   // .use(useEcharts);
   app.mount("#app");
+  // 生产环境检测新版本，发布后已打开的页面也能拿到新代码
+  setupVersionCheck();
 });
