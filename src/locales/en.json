@@ -207,7 +207,8 @@
     "loading": "Loading...",
     "mySite": "My site",
     "siteNotFound": "Your site could not be determined, so redeemable products cannot be shown. Please ask an administrator to update your site info.",
-    "noGoodsForSite": "No redeemable products for your site yet"
+    "noGoodsForSite": "No redeemable products for your site yet",
+    "clickToViewLarge": "Click to view larger image"
   },
   "redeemMonitor": {
     "title": "Redeem History",

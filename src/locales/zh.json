@@ -207,7 +207,8 @@
     "loading": "加载中...",
     "mySite": "所属基地",
     "siteNotFound": "未获取到您所属的基地，暂无法展示可兑换商品，请联系管理员维护基地信息。",
-    "noGoodsForSite": "您所属的基地暂无可兑换商品"
+    "noGoodsForSite": "您所属的基地暂无可兑换商品",
+    "clickToViewLarge": "点击查看大图"
   },
   "redeemMonitor": {
     "title": "兑换历史",

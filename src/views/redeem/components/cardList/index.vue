@@ -11,6 +11,7 @@ import {
   watch
 } from "vue";
 import { hasRedeemTime, isInRedeemTime, getRedeemTimeState } from "../../utils";
+import { ZoomIn } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
 
@@ -179,10 +180,20 @@ onBeforeUnmount(() => {
         <el-image
           class="goods-img"
           :src="getImageUrl(item.imageUrl)"
-          :fit="'cover'"
+          :fit="'contain'"
+          :preview-src-list="item.imageUrl ? [getImageUrl(item.imageUrl)] : []"
+          :initial-index="0"
+          preview-teleported
+          hide-on-click-modal
+          loading="lazy"
+          :alt="item.title"
         />
         <div v-if="coverMaskText(item)" class="cover-mask">
           <span class="cover-mask-badge">{{ coverMaskText(item) }}</span>
+        </div>
+        <div v-if="item.imageUrl" class="cover-zoom-hint">
+          <el-icon><ZoomIn /></el-icon>
+          <span>{{ t("redeem.clickToViewLarge") }}</span>
         </div>
       </div>
       <el-tooltip
@@ -325,6 +336,11 @@ onBeforeUnmount(() => {
 .goods-img {
   width: 100%;
   height: 100%;
+  cursor: zoom-in;
+}
+
+.goods-img :deep(img) {
+  cursor: zoom-in;
 }
 
 .goods-title {
@@ -429,6 +445,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  pointer-events: none;
   background: rgb(0 0 0 / 28%);
 }
 
@@ -450,5 +467,27 @@ onBeforeUnmount(() => {
   background: rgb(0 0 0 / 60%);
   border: 2px solid rgb(255 255 255 / 70%);
   border-radius: 50%;
+}
+
+.cover-zoom-hint {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 3px 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #fff;
+  white-space: nowrap;
+  pointer-events: none;
+  background: rgb(0 0 0 / 55%);
+  border-radius: 999px;
+  transition: background 0.2s ease;
+}
+
+.goods-card:hover .cover-zoom-hint {
+  background: rgb(0 0 0 / 72%);
 }
 </style>
