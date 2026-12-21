@@ -11,6 +11,8 @@ import {
   watch
 } from "vue";
 import { hasRedeemTime, isInRedeemTime, getRedeemTimeState } from "../../utils";
+import { hasSiteId } from "@/utils/site";
+import { isRedeemSoldOut } from "@/utils/redeem";
 import { ZoomIn } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
@@ -40,6 +42,11 @@ const props = defineProps({
   redeemableSiteId: {
     type: String,
     default: ""
+  },
+  // 是否已达到每人限兑次数（由兑换页根据本人兑换记录计算）
+  isLimitReached: {
+    type: Function,
+    default: () => false
   }
 });
 
@@ -61,21 +68,22 @@ const pointsOf = (item: getExchangeListItem) =>
 const timeText = (time?: string) =>
   time ? dayjs(time).format("YYYY-MM-DD HH:mm") : t("redeem.unlimited");
 
-// 是否跨基地商品：跨基地只能查看，不能兑换
+// 是否跨基地商品：跨基地只能查看，不能兑换（dataSource 支持 "3,5" 多基地）
 const isCrossSite = (item: getExchangeListItem) =>
   !!props.redeemableSiteId &&
-  String(item.dataSource) !== String(props.redeemableSiteId);
+  !hasSiteId(item.dataSource, props.redeemableSiteId);
 
-// 是否可兑换：非跨基地、未售罄、在兑换时间内且积分足够
+// 是否可兑换：非跨基地、未达限兑、未售罄、在兑换时间内且积分足够
 const canRedeem = (item: getExchangeListItem) =>
   !isCrossSite(item) &&
-  !item.soldOut &&
+  !props.isLimitReached(item) &&
+  !isRedeemSoldOut(item) &&
   isInRedeemTime(item) &&
   props.redeemablePoints >= pointsOf(item);
 
 // 状态是否允许兑换（未售罄且在兑换时间内，不考虑积分）
 const isStatusOk = (item: getExchangeListItem) =>
-  !item.soldOut && isInRedeemTime(item);
+  !isRedeemSoldOut(item) && isInRedeemTime(item);
 
 // 积分是否不足 / 还差多少分
 const pointsInsufficient = (item: getExchangeListItem) =>
@@ -85,7 +93,7 @@ const pointsShort = (item: getExchangeListItem) =>
 
 // 库存展示：cnt 为 null/负数=不限，0/售罄标记=已售罄
 const stockText = (item: getExchangeListItem) => {
-  if (item.soldOut) return t("redeem.soldOut");
+  if (isRedeemSoldOut(item)) return t("redeem.soldOut");
   const v = item.cnt;
   if (v == null || Number(v) < 0) return t("redeem.unlimited");
   return String(v);
@@ -93,7 +101,7 @@ const stockText = (item: getExchangeListItem) => {
 
 // 状态标签文案/类型：售罄优先，其次未开始/已结束/兑换中
 const statusText = (item: getExchangeListItem) => {
-  if (item.soldOut) return t("redeem.soldOut");
+  if (isRedeemSoldOut(item)) return t("redeem.soldOut");
   const state = getRedeemTimeState(item);
   if (state === "before") return t("redeem.notStarted");
   if (state === "after") return t("redeem.redeemEnded");
@@ -101,13 +109,14 @@ const statusText = (item: getExchangeListItem) => {
 };
 
 const statusTagType = (item: getExchangeListItem) => {
-  if (item.soldOut) return "danger";
+  if (isRedeemSoldOut(item)) return "danger";
   return getRedeemTimeState(item) === "in" ? "success" : "info";
 };
 
-// 图片上叠加的「告罄 / 未开始 / 已结束」蒙层文案（空则不显示）
+// 图片上叠加的「告罄 / 已达限兑上限 / 未开始 / 已结束」蒙层文案（空则不显示）
 const coverMaskText = (item: getExchangeListItem) => {
-  if (item.soldOut) return t("redeem.soldOut");
+  if (isRedeemSoldOut(item)) return t("redeem.soldOut");
+  if (props.isLimitReached(item)) return t("redeem.limitReached");
   const state = getRedeemTimeState(item);
   if (state === "before") return t("redeem.notStarted");
   if (state === "after") return t("redeem.endedShort");
@@ -208,7 +217,14 @@ onBeforeUnmount(() => {
       <div class="goods-tags">
         <el-tag effect="plain" round>{{ item.category }}</el-tag>
         <el-tag
-          v-if="hasRedeemTime(item) || item.soldOut"
+          v-if="item.maxRedeemCount != null && Number(item.maxRedeemCount) > 0"
+          effect="plain"
+          round
+        >
+          {{ t("redeem.perUserLimit", { count: item.maxRedeemCount }) }}
+        </el-tag>
+        <el-tag
+          v-if="hasRedeemTime(item) || isRedeemSoldOut(item)"
           :type="statusTagType(item)"
           effect="plain"
           round
@@ -229,7 +245,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="goods-stock">
         <span class="stock-label">{{ t("redeem.stock") }}：</span>
-        <span class="stock-value" :class="{ 'is-out': item.soldOut }">
+        <span class="stock-value" :class="{ 'is-out': isRedeemSoldOut(item) }">
           {{ stockText(item) }}
         </span>
       </div>
@@ -242,13 +258,16 @@ onBeforeUnmount(() => {
           :disabled="
             !(
               isCrossSite(item) ||
+              props.isLimitReached(item) ||
               (isStatusOk(item) && pointsInsufficient(item))
             )
           "
           :content="
             isCrossSite(item)
               ? t('redeem.crossSiteTip')
-              : t('redeem.pointsInsufficientTip', { diff: pointsShort(item) })
+              : props.isLimitReached(item)
+                ? t('redeem.limitReachedTip')
+                : t('redeem.pointsInsufficientTip', { diff: pointsShort(item) })
           "
           placement="top"
         >

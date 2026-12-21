@@ -21,6 +21,26 @@ export interface UserSite {
 export const HANGZHOU_SITE_ID = "3";
 
 /**
+ * 解析接口返回的 `dataSource`（基地 id）。
+ * 《GET /ui/point/redeem/list》约定：多个基地用英文逗号分隔（如 `"3,5"`）。
+ */
+export const parseSiteIds = (dataSource?: number | string | null): string[] =>
+  String(dataSource ?? "")
+    .split(",")
+    .map(id => id.trim())
+    .filter(Boolean);
+
+/** 判断 `dataSource` 是否包含指定基地 id（兼容单基地与 `"3,5"` 多基地） */
+export const hasSiteId = (
+  dataSource: number | string | null | undefined,
+  siteId?: number | string | null
+): boolean => {
+  const target = siteId == null ? "" : String(siteId).trim();
+  if (!target) return false;
+  return parseSiteIds(dataSource).includes(target);
+};
+
+/**
  * 同步读取当前登录用户的基地 id（不发请求），供模板里的显隐判断使用。
  * 口径：登录缓存 `dataSource.dataSource` → 登录时写入的 `esgUserInfo.site`。
  */

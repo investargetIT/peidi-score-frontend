@@ -98,6 +98,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, nextTick } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import { useI18n } from "vue-i18n";
 import EmployeeList from "./EmployeeList.vue";
 import ManageScore from "./ManageScore.vue";
@@ -121,7 +122,31 @@ import { ElMessageBox, ElMessage } from "element-plus";
 const loading = ref(true);
 
 const { t } = useI18n();
-const activeTab = ref("manage");
+// 当前 Tab 持久化：写入 sessionStorage + 地址栏 ?tab=xxx，刷新后保持在当前 Tab。
+// 注意：切换 Tab 不能走 router.replace——布局以 route.fullPath 作为 router-view 的 key，
+// query 变化会导致整页重新挂载（Tab 栏闪一下，各 Tab 内的状态和数据也被重置）。
+const TAB_STORAGE_KEY = "monitorActiveTab";
+const route = useRoute();
+const router = useRouter();
+const validTabNames = () => {
+  const names = ["manage", "history", "operation", "exchange"];
+  if (isSiteHangzhou()) names.push("task");
+  return names;
+};
+const resolveQueryTab = value => {
+  const tab = Array.isArray(value) ? value[0] : value;
+  return typeof tab === "string" && validTabNames().includes(tab) ? tab : "";
+};
+const readStoredTab = () => {
+  try {
+    return resolveQueryTab(sessionStorage.getItem(TAB_STORAGE_KEY));
+  } catch {
+    return "";
+  }
+};
+const activeTab = ref(
+  resolveQueryTab(route.query.tab) || readStoredTab() || "manage"
+);
 const search = ref("");
 const selectedEmployee = ref(null);
 const selectedEmployeeIds = ref([]);
@@ -201,6 +226,49 @@ function selectEmployee(emp) {
 function handleTabClick() {
   // 可扩展tab切换逻辑
 }
+
+// 从地址栏 hash 中解析当前 tab（不依赖 route.query，因为下面用的是 replaceState 篡改地址栏）
+const currentUrlTab = () => {
+  const hash = window.location.hash || "";
+  const qi = hash.indexOf("?");
+  if (qi === -1) return "";
+  return resolveQueryTab(new URLSearchParams(hash.slice(qi + 1)).get("tab"));
+};
+// 直接改地址栏（history.replaceState），不触发 vue-router 导航，避免页面整体重挂载
+const syncTabToUrl = tab => {
+  if (currentUrlTab() === tab) return;
+  try {
+    const target = router.resolve({
+      path: route.path,
+      query: { ...route.query, tab }
+    });
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${window.location.search}#${target.fullPath}`
+    );
+  } catch {
+    // 地址栏同步失败不影响 Tab 切换
+  }
+};
+
+// Tab 变化时只做持久化与地址栏同步，不触发路由跳转
+watch(activeTab, tab => {
+  try {
+    sessionStorage.setItem(TAB_STORAGE_KEY, tab);
+  } catch {
+    // 忽略存储失败（隐私模式等）
+  }
+  syncTabToUrl(tab);
+});
+// 地址栏 query 变化（如手动改地址/前进后退）时同步 Tab
+watch(
+  () => route.query.tab,
+  value => {
+    const tab = resolveQueryTab(value);
+    if (tab && tab !== activeTab.value) activeTab.value = tab;
+  }
+);
 
 //#region 离职逻辑
 function resignEmployee() {

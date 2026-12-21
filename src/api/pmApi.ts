@@ -257,7 +257,8 @@ export const addScoreAction = data => {
 };
 
 export interface getExchangeListItem {
-  dataSource: number;
+  /** 展示/可兑换基地 id：多个基地用英文逗号分隔（如 "3,5"） */
+  dataSource: string;
   category: string;
   id: number;
   /** 商品主图，后端已返回带签名参数的完整 URL（http/https 开头，有效期 1 小时） */
@@ -272,9 +273,11 @@ export interface getExchangeListItem {
   endTime?: string;
   /** 库存数量：null/负数=不限，0=已售罄，>0=剩余数量 */
   cnt?: number | null;
+  /** 每个用户最大兑换次数，null/-1 表示不限 */
+  maxRedeemCount?: number | null;
   /** 只读：当前是否在兑换时间内 */
   inTimeRange?: boolean;
-  /** 只读：是否已售罄（cnt <= 0） */
+  /** 只读：是否已售罄，直接使用此字段；cnt=0 ⇔ true，cnt 为 null/负数（不限）⇔ false */
   soldOut?: boolean;
 }
 
