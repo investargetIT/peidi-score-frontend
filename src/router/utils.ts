@@ -329,7 +329,7 @@ function initRouter() {
       }
     ];
 
-    // 「积分兑换」只对白名单开放（人员名单见 utils/permissionSettings 的 REDEEM_USER_IDS）
+    // 「积分兑换」菜单已对全员开放（如需收敛到白名单见 utils/permissionSettings 的 REDEEM_USER_IDS）
     if (canAccessRedeem()) {
       temp.push({
         path: "/redeem",

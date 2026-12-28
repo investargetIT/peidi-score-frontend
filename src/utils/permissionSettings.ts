@@ -3,7 +3,9 @@ import { storageLocal } from "@pureadmin/utils";
 
 /**
  * 「积分兑换」白名单（userId = 登录后 `dataSource.id`，不是钉钉 userId）。
- * 增删可访问人员只改这个数组：加一行 `"id", // 姓名` 即可，路由与菜单会自动跟随。
+ * 注意：兑换页已对全员开放（见下方 canAccessRedeem），
+ * 该名单现在只控制「兑换页能否切换基地」（见 canSwitchRedeemSite）。
+ * 增删可访问人员只改这个数组：加一行 `"id", // 姓名` 即可。
  */
 export const REDEEM_USER_IDS = [
   "1926449443739600965", // 沈皓钰
@@ -53,14 +55,14 @@ export const hasModulePermission = (module: string): boolean =>
 
 /**
  * 侧边栏「积分兑换」是否可见 / 可访问。
- * 开发环境默认放开，方便本地联调；线上只认白名单。
+ * 目前对全员开放（所有登录用户都能看到菜单并进入兑换页，页面内仍按本人所属基地收敛商品）。
+ * 如需重新收敛到白名单，改成 `hasModulePermission("redeem")` 即可（路由、菜单、守卫会自动跟随）。
  */
-export const canAccessRedeem = (): boolean =>
-  process.env.NODE_ENV === "development" || hasModulePermission("redeem");
+export const canAccessRedeem = (): boolean => true;
 
 /**
  * 兑换页是否允许切换基地：
- * 仅当前积分兑换白名单内人员可切换（不做开发环境放开，保证本地与线上权限一致），
- * 其余员工即使后续开放了兑换页，也只能查看/兑换自己所属基地的商品。
+ * 仅白名单内人员可切换（不做开发环境放开，保证本地与线上权限一致），
+ * 其余员工虽然也能进兑换页，但只能查看/兑换自己所属基地的商品。
  */
 export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");

@@ -154,8 +154,8 @@ const routes = [
       icon: MENU_ICONS.redeem,
       title: t("menu.redeem"),
       rank: 3,
-      // 菜单显隐由动态路由按白名单控制（见 router/utils.ts 的 canAccessRedeem），
-      // 这里固定隐藏，避免与动态路由重复出菜单；直接访问 /redeem 由路由守卫拦截。
+      // 菜单显隐由动态路由统一控制（见 router/utils.ts 的 canAccessRedeem），
+      // 这里固定隐藏，避免与动态路由重复出菜单；直接访问 /redeem 由路由守卫兜底拦截。
       showLink: false
     },
     children: [
@@ -333,7 +333,7 @@ router.beforeEach((to: ToRouteType, _from, next) => {
     whiteList.includes(to.fullPath) ? next(_from.fullPath) : next();
   }
   if (Cookies.get(multipleTabsKey) && userInfo && hasLoginSession()) {
-    // 「积分兑换」白名单控制：非白名单用户即使手动输入地址也进不去
+    // 「积分兑换」访问控制：目前全员开放，canAccessRedeem 返回 false 时非白名单用户即使手动输入地址也进不去
     if (to.path.startsWith("/redeem") && !canAccessRedeem()) {
       NProgress.done();
       next({ path: "/error/403" });
