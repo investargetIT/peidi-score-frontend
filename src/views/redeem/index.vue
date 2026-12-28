@@ -58,6 +58,14 @@ const redeemingId = ref<number | string | null>(null);
 // 页面刷新 loading
 const refreshLoading = ref(false);
 
+// 顶部卡片内的基地选择条：加载完成且已确定所属基地后才展示
+const showSiteBar = computed(
+  () =>
+    !pageLoading.value &&
+    !!mySite.value &&
+    !!(selectedSite.value?.siteName || canSwitchSite)
+);
+
 //#region 我的兑换记录
 // 复用现有积分记录分页接口 /ui/point/record/page：
 // pointTypeId=97 为兑换记录，userId 过滤只看当前登录用户；无需后端改动
@@ -453,73 +461,54 @@ onBeforeUnmount(() => {
 
 <template>
   <div>
-    <div class="mb-[24px] flex flex-wrap justify-between items-end gap-y-[8px]">
-      <div class="flex justify-start items-end">
-        <h2 class="text-2xl font-bold mr-[24px]">
-          {{ t("redeem.redeemTitle") }}
-        </h2>
-        <span class="w-[480px]">
-          <span class="peidi-redeem-title">{{
-            t("redeem.longTermPoints")
-          }}</span>
-          <span class="peidi-redeem-points mr-[16px]">{{ points[0] }}</span>
-          <span class="peidi-redeem-title">{{
-            t("redeem.exchangeablePoints")
-          }}</span>
-          <span class="peidi-redeem-points">{{ points[1] }}</span>
-        </span>
-      </div>
-      <div class="redeem-header-actions">
-        <label class="only-redeemable">
-          <el-switch v-model="onlyRedeemable" size="small" />
-          <span>{{ t("redeem.onlyRedeemable") }}</span>
-        </label>
-        <span class="header-divider" aria-hidden="true" />
-        <el-button
-          class="redeem-refresh-btn"
-          :icon="Refresh"
-          :loading="refreshLoading"
-          round
-          @click="refreshPage"
-        >
-          {{ t("redeem.refresh") }}
-        </el-button>
-        <el-button
-          class="redeem-records-btn"
-          type="primary"
-          color="#000"
-          :icon="List"
-          round
-          @click="openMyRecords"
-        >
-          {{ t("redeem.myRecords") }}
-        </el-button>
-      </div>
-    </div>
-
-    <!-- 首次加载：骨架屏（不使用整页遮罩） -->
-    <el-skeleton v-if="pageLoading" animated class="goods-skeleton">
-      <template #template>
-        <div class="skeleton-grid">
-          <div v-for="n in 8" :key="n" class="skeleton-card">
-            <el-skeleton-item variant="image" class="skeleton-img" />
-            <el-skeleton-item variant="h3" class="skeleton-title" />
-            <el-skeleton-item variant="text" class="skeleton-text" />
-          </div>
+    <!-- 顶部卡片：积分兑换 + 基地选择 -->
+    <div class="redeem-top-card">
+      <div class="redeem-header">
+        <div class="flex justify-start items-end">
+          <h2 class="text-2xl font-bold mr-[24px]">
+            {{ t("redeem.redeemTitle") }}
+          </h2>
+          <span class="w-[480px]">
+            <span class="peidi-redeem-title">{{
+              t("redeem.longTermPoints")
+            }}</span>
+            <span class="peidi-redeem-points mr-[16px]">{{ points[0] }}</span>
+            <span class="peidi-redeem-title">{{
+              t("redeem.exchangeablePoints")
+            }}</span>
+            <span class="peidi-redeem-points">{{ points[1] }}</span>
+          </span>
         </div>
-      </template>
-    </el-skeleton>
+        <div class="redeem-header-actions">
+          <label class="only-redeemable">
+            <el-switch v-model="onlyRedeemable" size="small" />
+            <span>{{ t("redeem.onlyRedeemable") }}</span>
+          </label>
+          <span class="header-divider" aria-hidden="true" />
+          <el-button
+            class="redeem-refresh-btn"
+            :icon="Refresh"
+            :loading="refreshLoading"
+            round
+            @click="refreshPage"
+          >
+            {{ t("redeem.refresh") }}
+          </el-button>
+          <el-button
+            class="redeem-records-btn"
+            type="primary"
+            color="#000"
+            :icon="List"
+            round
+            @click="openMyRecords"
+          >
+            {{ t("redeem.myRecords") }}
+          </el-button>
+        </div>
+      </div>
 
-    <!-- 拿不到所属基地：不展示任何基地的商品，给出明确提示 -->
-    <el-empty
-      v-else-if="!mySite"
-      :description="t('redeem.siteNotFound')"
-      class="site-empty"
-    />
-
-    <template v-else>
       <!-- 当前基地：普通账号固定所属基地，基地 3 管理员可切换 -->
-      <div v-if="selectedSite?.siteName || canSwitchSite" class="my-site-bar">
+      <div v-if="showSiteBar" class="my-site-bar">
         <span class="my-site-icon">
           <el-icon><Location /></el-icon>
         </span>
@@ -550,7 +539,29 @@ onBeforeUnmount(() => {
           {{ selectedSite.siteName }}
         </el-tag>
       </div>
+    </div>
 
+    <!-- 首次加载：骨架屏（不使用整页遮罩） -->
+    <el-skeleton v-if="pageLoading" animated class="goods-skeleton">
+      <template #template>
+        <div class="skeleton-grid">
+          <div v-for="n in 8" :key="n" class="skeleton-card">
+            <el-skeleton-item variant="image" class="skeleton-img" />
+            <el-skeleton-item variant="h3" class="skeleton-title" />
+            <el-skeleton-item variant="text" class="skeleton-text" />
+          </div>
+        </div>
+      </template>
+    </el-skeleton>
+
+    <!-- 拿不到所属基地：不展示任何基地的商品，给出明确提示 -->
+    <el-empty
+      v-else-if="!mySite"
+      :description="t('redeem.siteNotFound')"
+      class="site-empty"
+    />
+
+    <template v-else>
       <el-tabs
         v-model="activeName"
         type="card"
@@ -647,6 +658,15 @@ onBeforeUnmount(() => {
 </template>
 
 <style lang="scss" scoped>
+
+
+@media (width <= 768px) {
+  .redeem-top-card {
+    padding: 16px 14px;
+    border-radius: 12px;
+  }
+}
+
 @media (width <= 768px) {
   .skeleton-grid {
     grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
@@ -684,13 +704,33 @@ onBeforeUnmount(() => {
   }
 }
 
+.redeem-top-card {
+  padding: 20px 24px;
+  margin-bottom: 24px;
+  background: #fff;
+  border: 1px solid #f0f2f7;
+  border-radius: 16px;
+  box-shadow: 0 2px 8px 0 #e5e6eb;
+}
+
+.redeem-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.redeem-header:not(:last-child) {
+  margin-bottom: 14px;
+}
+
 /* 当前基地 / 基地切换 */
 .my-site-bar {
   display: inline-flex;
   gap: 10px;
   align-items: center;
   padding: 5px 8px 5px 12px;
-  margin-bottom: 18px;
   background: #fff;
   border: 1px solid #ebeef5;
   border-radius: 999px;
@@ -887,4 +927,6 @@ onBeforeUnmount(() => {
   justify-content: flex-end;
   margin-top: 16px;
 }
+
+/* 顶部卡片：积分兑换 + 基地选择 */
 </style>

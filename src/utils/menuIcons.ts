@@ -8,6 +8,7 @@ export const MENU_ICONS = {
   history: "ri:history-line",
   rank: "ri:trophy-line",
   redeem: "ri:gift-2-line",
+  vote: "mdi:vote-outline",
   admin: "ri:settings-3-line",
   task: "ri:task-line",
   esg: "ri:bar-chart-box-line"

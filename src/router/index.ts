@@ -36,7 +36,7 @@ import {
   loginWithRememberedCreds,
   redirectToWebLogin
 } from "@/utils/portalLogin";
-import { canAccessRedeem } from "@/utils/permissionSettings";
+import { canAccessRedeem, canAccessVote } from "@/utils/permissionSettings";
 import { MENU_ICONS } from "@/utils/menuIcons";
 import i18n from "@/plugins/i18n";
 const { t } = i18n.global;
@@ -167,6 +167,32 @@ const routes = [
           title: t("menu.redeem"),
           showParent: false,
           icon: MENU_ICONS.redeem
+        }
+      }
+    ]
+  },
+  {
+    path: "/vote",
+    name: "VoteLayout",
+    redirect: "/vote/index",
+    component: Layout,
+    meta: {
+      icon: MENU_ICONS.vote,
+      title: t("menu.vote"),
+      rank: 4,
+      // 菜单显隐由动态路由统一控制（见 router/utils.ts 的 canAccessVote），
+      // 这里固定隐藏，避免与动态路由重复出菜单；直接访问 /vote 由路由守卫兜底拦截。
+      showLink: false
+    },
+    children: [
+      {
+        path: "/vote/index",
+        name: "vote",
+        component: () => import("@/views/vote/index.vue"),
+        meta: {
+          title: t("menu.vote"),
+          showParent: false,
+          icon: MENU_ICONS.vote
         }
       }
     ]
@@ -335,6 +361,12 @@ router.beforeEach((to: ToRouteType, _from, next) => {
   if (Cookies.get(multipleTabsKey) && userInfo && hasLoginSession()) {
     // 「积分兑换」访问控制：目前全员开放，canAccessRedeem 返回 false 时非白名单用户即使手动输入地址也进不去
     if (to.path.startsWith("/redeem") && !canAccessRedeem()) {
+      NProgress.done();
+      next({ path: "/error/403" });
+      return;
+    }
+    // 「投票」访问控制：目前仅白名单（沈皓钰）可访问，canAccessVote 返回 false 时即使手动输入地址也进不去
+    if (to.path.startsWith("/vote") && !canAccessVote()) {
       NProgress.done();
       next({ path: "/error/403" });
       return;

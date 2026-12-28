@@ -8,7 +8,8 @@
     "dashboard": "Dashboard",
     "esg": "ESG",
     "task": "Tasks",
-    "redeem": "Redeem"
+    "redeem": "Redeem",
+    "vote": "Vote"
   },
   "system": {
     "title": "Points Management System"
@@ -90,11 +91,11 @@
     "rulePrevYear": "Hired in previous years: all 12 months are shown normally."
   },
   "monitor": {
-    "manage": "Manage Points",
+    "manage": "Points Management",
     "history": "Points History",
     "exchange": "Exchange History",
     "selectEmployee": "Select Employee",
-    "manageTitle": "Manage Points",
+    "manageTitle": "Points Management",
     "exchangeable": "Exchangeable",
     "longTerm": "Long Term",
     "adjustOption": "Adjustment Option",
@@ -104,8 +105,8 @@
     "other": "Other",
     "adjustPoints": "Adjust Points",
     "selectEmployeeFirst": "Please select an employee to view their points history",
-    "selectSingleEmployeeForHistory": "Multiple employees selected - history can only show one. Go back to the employee list on the left of the Manage Points tab and un-check the extras",
-    "historyFollowTip": "Points history follows the employee list on the left of the Manage Points tab. Select one employee to view all their points records",
+    "selectSingleEmployeeForHistory": "Multiple employees selected - history can only show one. Go back to the employee list on the left of the Points Management tab and un-check the extras",
+    "historyFollowTip": "Points history follows the employee list on the left of the Points Management tab. Select one employee to view all their points records",
     "confirmChangeTitle": "Confirm Points Change",
     "confirmChangeDesc": "Are you sure you want to apply this points adjustment to {selectedEmployeeNames}?",
     "submit": "Adjust Points",
@@ -346,5 +347,43 @@
     "imageRequired": "Please upload an image or fill the image path",
     "timeInvalid": "End time must be later than start time",
     "fetchGoodsFailed": "Failed to fetch products"
+  },
+  "vote": {
+    "title": "Vote",
+    "subBarTip": "Click \"Vote\" to tag a member — each tag counts as 1 vote. You can cast up to 6 votes in total for up to 5 people (max 3 tags per person); click a selected tag again to cancel.",
+    "statPeople": "Candidates",
+    "statDepts": "Departments",
+    "statMine": "My Votes",
+    "searchPlaceholder": "Search name / pinyin / initials",
+    "allDepts": "All Departments",
+    "onlyMyVotes": "Only my votes ({count})",
+    "deptLabel": "Department",
+    "vote": "Vote",
+    "voted": "Voted",
+    "noTagsYet": "Not voted",
+    "tagPickerTitle": "Vote for {name}",
+    "tagPickerTip": "Click a tag to vote, click it again to cancel",
+    "voteTagSuccess": "Voted \"{tag}\" for {name}",
+    "voteTagCanceled": "Canceled \"{tag}\" vote for {name}",
+    "tagLimitReached": "Up to {count} votes per person",
+    "totalLimitReached": "You can cast at most {count} votes",
+    "peopleLimitReached": "You can vote for at most {count} people",
+    "peopleCount": "{count} people",
+    "unassignedDept": "Unassigned",
+    "allMembers": "All Members",
+    "empty": "No matching members",
+    "emptyMyVotes": "You haven’t voted yet",
+    "loadFailed": "Failed to load members",
+    "retry": "Retry",
+    "tags": {
+      "reliable": "Reliable",
+      "efficient": "Efficiency Star",
+      "pro": "Tech Expert",
+      "creative": "Creative",
+      "helpful": "Helpful",
+      "vibe": "Vibe Maker",
+      "detail": "Detail Master",
+      "newcomer": "Best Newcomer"
+    }
   }
 }

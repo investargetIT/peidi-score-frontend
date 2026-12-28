@@ -829,7 +829,7 @@ fetchEducationEnum();
 </script>
 
 <style scoped>
-/* 移动端：管理积分卡片收窄 */
+/* 移动端：积分管理卡片收窄 */
 @media screen and (width <= 768px) {
   .manage-score {
     padding: 16px 12px 20px;

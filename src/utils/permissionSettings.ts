@@ -16,12 +16,22 @@ export const REDEEM_USER_IDS = [
 ];
 
 /**
+ * 「投票」白名单（userId = 登录后 `dataSource.id`，不是钉钉 userId）。
+ * 目前仅沈皓钰可见 / 可访问；后续开放给其他人时，往数组里追加 `"id", // 姓名` 即可。
+ */
+export const VOTE_USER_IDS = [
+  "1926449443739600965" // 沈皓钰
+];
+
+/**
  * 权限配置对象
  * 每个模块对应一个权限ID数组
  */
 export const permissionSettings = {
   // 积分兑换
-  redeem: REDEEM_USER_IDS
+  redeem: REDEEM_USER_IDS,
+  // 投票
+  vote: VOTE_USER_IDS
 };
 
 /**
@@ -66,3 +76,9 @@ export const canAccessRedeem = (): boolean => true;
  * 其余员工虽然也能进兑换页，但只能查看/兑换自己所属基地的商品。
  */
 export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
+
+/**
+ * 侧边栏「投票」是否可见 / 可访问。
+ * 目前仅白名单内人员（沈皓钰）可见；路由、菜单、守卫会自动跟随。
+ */
+export const canAccessVote = (): boolean => hasModulePermission("vote");

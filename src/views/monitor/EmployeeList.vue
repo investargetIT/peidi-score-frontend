@@ -277,7 +277,7 @@ const matchName = (label, term) => {
   return !!(result && result.length);
 };
 
-// 团建经费方块显示开关，默认不显示；状态同步给父组件（联动右侧管理积分卡片）
+// 团建经费方块显示开关，默认不显示；状态同步给父组件（联动右侧积分管理卡片）
 const showFundSquares = ref(false);
 watch(showFundSquares, val => {
   emit("update:showFundSquares", val);
@@ -549,7 +549,7 @@ const applyExpandedKeys = (keys = []) => {
   tree.setExpandedKeys(keys);
 };
 
-// 管理积分人员排除名单见 @/utils/employeeFilter（同时作用于人员树与两类 Excel 导出）
+// 积分管理人员排除名单见 @/utils/employeeFilter（同时作用于人员树与两类 Excel 导出）
 // 导出（积分记录 / 团建经费台账）使用的花名册：去掉排除名单人员
 const exportEmployees = computed(() =>
   filterExcludedEmployees(props.employees)

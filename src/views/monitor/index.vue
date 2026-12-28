@@ -155,7 +155,7 @@ const employees = ref([]);
 const backEmployees = ref([]);
 const avatarUrls = ref({});
 const selectValue = ref("");
-// 左侧"团建经费"开关状态，联动右侧管理积分卡片是否展示经费方块
+// 左侧"团建经费"开关状态，联动右侧积分管理卡片是否展示经费方块
 const showFundSquares = ref(false);
 
 //#region 移动端自绘 Tab 栏
@@ -458,7 +458,7 @@ const fetchSearchValue = async () => {
       selectValue.value = res?.data?.map(item => item.value).join("&#&") || "";
     }
   } catch (error) {
-    console.error("获取管理积分用户列表失败:", error);
+    console.error("获取积分管理用户列表失败:", error);
   }
 };
 

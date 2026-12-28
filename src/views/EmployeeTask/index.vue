@@ -16,8 +16,13 @@
             <el-icon><Calendar /></el-icon>
             <span>截止时间: {{ formatDate(dueDate) }}</span>
           </div>
-          <div class="meta-item">
-            <el-tag :type="getStatusType(computedTaskStatus)" size="large">
+          <div class="meta-item meta-item--status">
+            <el-tag
+              class="task-status-tag"
+              :type="getStatusType(computedTaskStatus)"
+              size="large"
+              round
+            >
               {{ getStatusText(computedTaskStatus) }}
             </el-tag>
           </div>
@@ -997,9 +1002,13 @@ const formatDateTime = date => {
 const getStatusType = status => {
   const types = {
     in_progress: "warning",
-    completed: "info",
+    进行中: "warning",
+    completed: "primary",
+    已完成: "primary",
     approved: "success",
-    overdue: "danger"
+    已审核: "success",
+    overdue: "danger",
+    已过期: "danger"
   };
   return types[status] || "info";
 };
@@ -1264,7 +1273,6 @@ onMounted(() => {
 </script>
 
 <style scoped>
-
 @media screen and (width <= 768px) {
   .employee-task-container {
     padding: 20px 20px 0;
@@ -1441,10 +1449,10 @@ onMounted(() => {
     font-size: 13px;
   }
 
-  .task-meta :deep(.el-tag) {
-    height: 22px;
-    padding: 0 8px;
-    font-size: 12px;
+  .task-meta .meta-item--status :deep(.task-status-tag) {
+    height: 30px;
+    padding: 0 12px;
+    font-size: 13px;
   }
 
   .completion-alert,
@@ -2590,6 +2598,21 @@ onMounted(() => {
 }
 
 /* 移动端适配 */
+
+/* —— 右上角任务状态：直接作为彩色胶囊展示，去掉外层灰底与默认边框线框 —— */
+.task-meta .meta-item--status {
+  padding: 0;
+  background: transparent;
+}
+
+.task-meta :deep(.task-status-tag) {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  border: none;
+  border-radius: 999px;
+}
 
 /* 页面容器样式 */
 </style>
