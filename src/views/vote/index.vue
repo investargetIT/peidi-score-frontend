@@ -14,18 +14,12 @@
 
       <div class="vote-stats">
         <div class="vote-stat">
-          <span class="vote-stat-value">{{ people.length }}</span>
+          <span class="vote-stat-value">{{ candidateCount }}</span>
           <span class="vote-stat-label">{{ t("vote.statPeople") }}</span>
         </div>
         <div class="vote-stat">
-          <span class="vote-stat-value">{{ deptGroups.length }}</span>
+          <span class="vote-stat-value">{{ deptCount }}</span>
           <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
-        </div>
-        <div class="vote-stat">
-          <span class="vote-stat-value">
-            {{ myVoteCount }}/{{ MAX_TOTAL_VOTES }}
-          </span>
-          <span class="vote-stat-label">{{ t("vote.statMine") }}</span>
         </div>
       </div>
     </section>
@@ -66,6 +60,10 @@
             t("vote.onlyMyVotes", { count: myVotedPeopleCount })
           }}</span>
         </label>
+      </div>
+
+      <div v-if="!loading && !loadError && !canVote" class="vote-no-permission">
+        {{ t("vote.noVotePermission") }}
       </div>
 
       <!-- 加载骨架屏 -->
@@ -135,87 +133,42 @@
                 <div class="vote-person-name" :title="person.name">
                   {{ person.name }}
                 </div>
-
-                <el-popover placement="bottom-end" :width="320" trigger="click">
-                  <template #reference>
-                    <el-button
-                      class="vote-btn"
-                      size="small"
-                      round
-                      type="primary"
-                      :plain="!personHasMyVote(person.key)"
-                      :icon="personHasMyVote(person.key) ? Check : PriceTag"
-                    >
-                      {{
-                        personHasMyVote(person.key)
-                          ? t("vote.voted")
-                          : t("vote.vote")
-                      }}
-                    </el-button>
-                  </template>
-
-                  <div class="vote-tag-picker">
-                    <div class="vote-tag-picker-head">
-                      <span class="vote-tag-picker-title">
-                        {{ t("vote.tagPickerTitle", { name: person.name }) }}
-                      </span>
-                      <span class="vote-tag-picker-quota">
-                        {{ myVotesFor(person.key).length }}/{{
-                          MAX_TAGS_PER_PERSON
-                        }}
-                      </span>
-                    </div>
-                    <div class="vote-tag-picker-tip">
-                      {{ t("vote.tagPickerTip") }}
-                    </div>
-                    <div class="vote-tag-options">
-                      <button
-                        v-for="tag in VOTE_TAGS"
-                        :key="tag.id"
-                        type="button"
-                        class="vote-tag-option"
-                        :class="{
-                          'is-active': isTagVotedByMe(person.key, tag.id),
-                          'is-locked': isTagOptionLocked(person.key, tag.id)
-                        }"
-                        @click="toggleTagVote(person, tag)"
-                      >
-                        <i
-                          class="vote-tag-dot"
-                          :class="`vote-tag-dot--${tag.type}`"
-                        ></i>
-                        <span class="vote-tag-option-name">
-                          {{ tagName(tag.id) }}
-                        </span>
-                        <el-icon
-                          v-if="isTagVotedByMe(person.key, tag.id)"
-                          class="vote-tag-option-check"
-                        >
-                          <Check />
-                        </el-icon>
-                      </button>
-                    </div>
-                  </div>
-                </el-popover>
+                <span v-if="person.isSelf" class="vote-self-badge">
+                  {{ t("vote.selfBadge") }}
+                </span>
               </div>
 
-              <!-- 只展示我已投的标签，位置按最多 3 个标签预留 -->
-              <div class="vote-person-tags">
-                <template v-if="myVotesFor(person.key).length">
-                  <el-tag
-                    v-for="tagId in myVotesFor(person.key)"
-                    :key="tagId"
-                    :type="tagType(tagId)"
-                    size="small"
-                    round
-                    effect="light"
+              <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
+              <div class="vote-tag-options">
+                <button
+                  v-for="tag in voteTags"
+                  :key="tag.id"
+                  type="button"
+                  class="vote-tag-option"
+                  :class="{
+                    'is-active': isTagVotedByMe(person.key, tag.id),
+                    'is-locked':
+                      isTagOptionLocked(person.key, tag.id) ||
+                      isSavingTarget(person.key)
+                  }"
+                  :disabled="!canVote || isSavingTarget(person.key)"
+                  :aria-pressed="isTagVotedByMe(person.key, tag.id)"
+                  @click="toggleTagVote(person, tag)"
+                >
+                  <i
+                    class="vote-tag-dot"
+                    :class="`vote-tag-dot--${tag.type}`"
+                  ></i>
+                  <span class="vote-tag-option-name">
+                    {{ tagName(tag.id) }}
+                  </span>
+                  <el-icon
+                    v-if="isTagVotedByMe(person.key, tag.id)"
+                    class="vote-tag-option-check"
                   >
-                    {{ tagName(tagId) }}
-                  </el-tag>
-                </template>
-                <span v-else class="vote-person-tags-empty">
-                  {{ t("vote.noTagsYet") }}
-                </span>
+                    <Check />
+                  </el-icon>
+                </button>
               </div>
             </article>
           </div>
@@ -228,34 +181,23 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import {
-  Check,
-  Medal,
-  OfficeBuilding,
-  PriceTag,
-  Search
-} from "@element-plus/icons-vue";
+import { Check, Medal, OfficeBuilding, Search } from "@element-plus/icons-vue";
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 import { message } from "@/utils/message";
+import { getFileDownLoadPath } from "@/api/pmApi";
 import {
-  getDeptTree,
-  getEnumTypeList,
-  getFileDownLoadPath,
-  getUserList
-} from "@/api/pmApi";
-import { filterExcludedEmployees } from "@/utils/employeeFilter";
-import { buildDeptPathMap } from "@/utils/dept";
-import { getCurrentUserId } from "@/utils/permissionSettings";
+  getMyVoteTags,
+  getVoteCandidates,
+  saveVoteTags,
+  type VoteCandidatesData,
+  type VoteDeptOption
+} from "@/api/vote";
 
 const { t } = useI18n();
 
-/** 佩蒂智创（杭州）基地名称：与管理员仪表盘组织树上「佩蒂智创」分组同口径 */
-const HANGZHOU_SITE = "佩蒂智创（杭州）宠物科技有限公司";
-/** 未匹配到部门树时的分组兜底 key */
-const UNASSIGNED_KEY = "__unassigned__";
-/** 投票记录本地存储：{ [投票人 id]: { [候选人 key]: [tagId, ...] } } */
-const VOTE_STORAGE_KEY = "peidi-vote-records-v2";
+/** 服务端部门分组兜底 id（未匹配到部门） */
+const UNASSIGNED_DEPT_ID = "UNASSIGNED";
 
 type VoteTagType = "primary" | "success" | "warning" | "danger" | "info";
 
@@ -264,205 +206,164 @@ interface VoteTag {
   type: VoteTagType;
 }
 
-/** 可投标签：投票实际投的是标签，每个标签算 1 票 */
-const VOTE_TAGS: VoteTag[] = [
-  { id: "reliable", type: "primary" },
-  { id: "efficient", type: "success" },
-  { id: "pro", type: "primary" },
-  { id: "creative", type: "warning" },
-  { id: "helpful", type: "success" },
-  { id: "vibe", type: "danger" },
-  { id: "detail", type: "info" },
-  { id: "newcomer", type: "warning" }
+/** 文化标签兜底配置（接口返回 tags 后以接口为准） */
+const DEFAULT_VOTE_TAGS: VoteTag[] = [
+  { id: "sunny", type: "warning" },
+  { id: "fresh", type: "success" },
+  { id: "responsible", type: "primary" },
+  { id: "reliable", type: "danger" }
+];
+const VALID_TAG_TYPES: VoteTagType[] = [
+  "primary",
+  "success",
+  "warning",
+  "danger",
+  "info"
 ];
 
 const tagName = (id: string) => t(`vote.tags.${id}`);
-const tagType = (id: string): VoteTagType =>
-  VOTE_TAGS.find(tag => tag.id === id)?.type || "info";
 
-/** 每个投票人最多投多少票（标签总数） */
-const MAX_TOTAL_VOTES = 6;
-/** 每个投票人最多给多少人投票 */
-const MAX_VOTED_PEOPLE = 5;
-/** 每个投票人对同一人最多投几票（标签） */
-const MAX_TAGS_PER_PERSON = 3;
+/** 对同一人最多贴几个标签 */
+const MAX_TAGS_PER_PERSON = 2;
 
 interface VotePerson {
   key: string;
   name: string;
   deptId: string;
+  deptName: string;
   avatar: string;
+  isSelf: boolean;
 }
 
 interface DeptGroup {
   key: string;
-  /** 部门完整路径（上级 / 部门），用于分组标题 */
+  /** 部门完整路径（上级 / 部门） */
   name: string;
-  /** 部门树中的顺序，保证分组顺序与组织树一致 */
+  /** 分组顺序，与接口 departments 顺序一致 */
   order: number;
   people: VotePerson[];
 }
 
-//#region 投票状态（本地存储）
-const voterId = getCurrentUserId() || "guest";
+//#region 我的贴标签记录（服务端存储，仅当前登录用户自己可见）
+const myTagsMap = ref<Record<string, string[]>>({});
+const savingTargetIds = ref<Set<string>>(new Set());
+const canVote = ref(true);
+const voteTags = ref<VoteTag[]>([...DEFAULT_VOTE_TAGS]);
 
-const loadVoteStore = (): Record<string, Record<string, string[]>> => {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(VOTE_STORAGE_KEY) || "{}");
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-      ? parsed
-      : {};
-  } catch {
-    return {};
-  }
-};
-
-const voteStore =
-  ref<Record<string, Record<string, string[]>>>(loadVoteStore());
-
-const myVotesFor = (personKey: string): string[] => {
-  const tags = voteStore.value[voterId]?.[personKey];
-  return Array.isArray(tags) ? tags : [];
-};
+const myVotesFor = (personKey: string): string[] =>
+  myTagsMap.value[personKey] || [];
 const personHasMyVote = (personKey: string) => myVotesFor(personKey).length > 0;
 const isTagVotedByMe = (personKey: string, tagId: string) =>
   myVotesFor(personKey).includes(tagId);
 
-const myVoteCount = computed(() => {
-  const mine = voteStore.value[voterId];
-  if (!mine) return 0;
-  return Object.values(mine).reduce(
-    (sum, tags) => sum + (Array.isArray(tags) ? tags.length : 0),
-    0
-  );
-});
+/** 我已贴过标签的人数（用于「只看我贴过的」筛选与计数） */
+const myVotedPeopleCount = computed(
+  () => Object.values(myTagsMap.value).filter(tags => tags.length > 0).length
+);
 
-/** 我已投过票的人数（用于「最多给 N 个人投票」限制） */
-const myVotedPeopleCount = computed(() => {
-  const mine = voteStore.value[voterId];
-  if (!mine) return 0;
-  return Object.values(mine).filter(tags => Array.isArray(tags) && tags.length)
-    .length;
-});
+const isSavingTarget = (personKey: string) =>
+  savingTargetIds.value.has(personKey);
 
-/** 该标签当前是否不可再投：同一人最多 3 票、最多给 5 个人投票 */
-const isTagOptionLocked = (personKey: string, tagId: string) => {
-  if (isTagVotedByMe(personKey, tagId)) return false;
-  if (myVoteCount.value >= MAX_TOTAL_VOTES) return true;
-  const mine = myVotesFor(personKey);
-  if (mine.length >= MAX_TAGS_PER_PERSON) return true;
-  return mine.length === 0 && myVotedPeopleCount.value >= MAX_VOTED_PEOPLE;
+const markSaving = (personKey: string, saving: boolean) => {
+  const next = new Set(savingTargetIds.value);
+  if (saving) next.add(personKey);
+  else next.delete(personKey);
+  savingTargetIds.value = next;
 };
 
-const toggleTagVote = (person: VotePerson, tag: VoteTag) => {
-  const mine: Record<string, string[]> = {
-    ...(voteStore.value[voterId] || {})
-  };
-  const current = Array.isArray(mine[person.key]) ? [...mine[person.key]] : [];
-  const index = current.indexOf(tag.id);
-  const name = person.name;
-  const label = tagName(tag.id);
-  if (index > -1) {
-    current.splice(index, 1);
-    message(t("vote.voteTagCanceled", { name, tag: label }), { type: "info" });
-  } else {
-    // 限制：最多投 MAX_TOTAL_VOTES 票；同一人最多 MAX_TAGS_PER_PERSON 票；最多给 MAX_VOTED_PEOPLE 个人投票
-    if (current.length >= MAX_TAGS_PER_PERSON) {
-      message(t("vote.tagLimitReached", { count: MAX_TAGS_PER_PERSON }), {
-        type: "warning"
-      });
-      return;
-    }
-    if (myVoteCount.value >= MAX_TOTAL_VOTES) {
-      message(t("vote.totalLimitReached", { count: MAX_TOTAL_VOTES }), {
-        type: "warning"
-      });
-      return;
-    }
-    if (current.length === 0 && myVotedPeopleCount.value >= MAX_VOTED_PEOPLE) {
-      message(t("vote.peopleLimitReached", { count: MAX_VOTED_PEOPLE }), {
-        type: "warning"
-      });
-      return;
-    }
-    current.push(tag.id);
-    message(t("vote.voteTagSuccess", { name, tag: label }), {
-      type: "success"
+const setMyVotes = (personKey: string, tags: string[]) => {
+  const next = { ...myTagsMap.value };
+  if (tags.length) next[personKey] = tags;
+  else delete next[personKey];
+  myTagsMap.value = next;
+};
+
+/** 过滤非法/重复标签，并按上限截断 */
+const normalizeTags = (raw: unknown): string[] => {
+  const validIds = new Set(voteTags.value.map(tag => tag.id));
+  const list = Array.isArray(raw) ? raw : [];
+  return Array.from(
+    new Set(list.map(id => String(id)).filter(id => validIds.has(id)))
+  ).slice(0, MAX_TAGS_PER_PERSON);
+};
+
+const applyMineRecords = (records: unknown) => {
+  const map: Record<string, string[]> = {};
+  if (Array.isArray(records)) {
+    records.forEach((item: any) => {
+      const targetUserId =
+        item?.targetUserId != null ? String(item.targetUserId) : "";
+      if (!targetUserId) return;
+      const tags = normalizeTags(item?.tags);
+      if (tags.length) map[targetUserId] = tags;
     });
   }
-  if (current.length) {
-    mine[person.key] = current;
-  } else {
-    delete mine[person.key];
+  myTagsMap.value = map;
+};
+
+/** 该标签当前是否不可再贴：同一人最多贴 MAX_TAGS_PER_PERSON 项 */
+const isTagOptionLocked = (personKey: string, tagId: string) => {
+  if (isTagVotedByMe(personKey, tagId)) return false;
+  return myVotesFor(personKey).length >= MAX_TAGS_PER_PERSON;
+};
+
+const toggleTagVote = async (person: VotePerson, tag: VoteTag) => {
+  if (!canVote.value || isSavingTarget(person.key)) return;
+  const prev = [...myVotesFor(person.key)];
+  const index = prev.indexOf(tag.id);
+  const adding = index === -1;
+  if (adding && prev.length >= MAX_TAGS_PER_PERSON) {
+    message(t("vote.tagLimitReached", { count: MAX_TAGS_PER_PERSON }), {
+      type: "warning"
+    });
+    return;
   }
-  voteStore.value = { ...voteStore.value, [voterId]: mine };
+  const next = adding ? [...prev, tag.id] : prev.filter(id => id !== tag.id);
+  const name = person.name;
+  const label = tagName(tag.id);
+
+  // 乐观更新；同一卡片请求返回前禁用点击，避免连续点击造成乱序覆盖
+  setMyVotes(person.key, next);
+  markSaving(person.key, true);
   try {
-    localStorage.setItem(VOTE_STORAGE_KEY, JSON.stringify(voteStore.value));
-  } catch {
-    // 存储不可用（无痕模式 / 配额已满）时仅保留本次会话的投票状态
+    const res: any = await saveVoteTags({
+      targetUserId: person.key,
+      tags: next
+    });
+    if (res?.code === 200) {
+      setMyVotes(person.key, normalizeTags(res.data?.tags ?? next));
+      message(
+        adding
+          ? t("vote.voteTagSuccess", { name, tag: label })
+          : t("vote.voteTagCanceled", { name, tag: label }),
+        { type: adding ? "success" : "info" }
+      );
+    } else {
+      setMyVotes(person.key, prev);
+      message(res?.msg || t("vote.saveFailed"), { type: "error" });
+    }
+  } catch (error: any) {
+    setMyVotes(person.key, prev);
+    message(error?.message || t("vote.saveFailed"), { type: "error" });
+  } finally {
+    markSaving(person.key, false);
   }
 };
 //#endregion
 
-//#region 成员数据（口径同管理员仪表盘组织树）
+//#region 成员数据（服务端统一返回候选人 / 部门 / 统计）
 const loading = ref(true);
 const loadError = ref(false);
 const keyword = ref("");
 const activeDept = ref("all");
-// 只看我已投：仅展示我已投过标签的成员
+// 只看我已贴：仅展示我已贴过标签的成员
 const onlyVoted = ref(false);
+const candidateCount = ref(0);
+const deptCount = ref(0);
+const departments = ref<VoteDeptOption[]>([]);
 const people = ref<VotePerson[]>([]);
-const deptTree = ref<any[]>([]);
 
-const fetchDeptTreeData = async (): Promise<any[]> => {
-  try {
-    const res: any = await getDeptTree();
-    if (Array.isArray(res?.data)) return res.data;
-    return Array.isArray(res) ? res : [];
-  } catch (error) {
-    console.warn("获取部门组织架构失败，投票页按「全部成员」展示:", error);
-    return [];
-  }
-};
-
-/** 当前管理员可见基地的 data_source 过滤串（口径同管理员仪表盘人员树） */
-const fetchManageDataSourceValue = async (): Promise<string> => {
-  const uid = getCurrentUserId();
-  if (!uid) return "";
-  try {
-    const res: any = await getEnumTypeList({ type: `${uid}Manage` });
-    if (res?.code === 200 && Array.isArray(res.data)) {
-      return res.data.map((item: any) => item.value).join("&#&");
-    }
-  } catch (error) {
-    console.warn("获取管理员可见基地失败，回退为全部人员:", error);
-  }
-  return "";
-};
-
-const fetchEmployeeRecords = async (): Promise<any[]> => {
-  const dataSourceValue = await fetchManageDataSourceValue();
-  if (dataSourceValue) {
-    const res: any = await getUserList({
-      pageNo: 1,
-      pageSize: 10000,
-      searchStr: JSON.stringify([
-        {
-          searchName: "data_source",
-          searchType: "equals",
-          searchValue: dataSourceValue
-        }
-      ])
-    });
-    const records = res?.data?.records;
-    if (Array.isArray(records) && records.length > 0) return records;
-  }
-  // 兜底：与积分排行榜一致，拉全量人员后在前端按基地过滤
-  const res: any = await getUserList({ pageNo: 1, pageSize: 100000 });
-  return Array.isArray(res?.data?.records) ? res.data.records : [];
-};
-
-/** 解析头像地址（与管理员仪表盘同一套头像解析逻辑） */
+/** 解析头像地址（兼容直接 URL 与历史 JSON 数组格式） */
 const resolveAvatar = async (raw: unknown): Promise<string> => {
   if (!raw) return "";
   const file = typeof raw === "string" ? raw : JSON.stringify(raw);
@@ -482,42 +383,89 @@ const resolveAvatar = async (raw: unknown): Promise<string> => {
   }
 };
 
+const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
+  candidateCount.value = Number(data?.candidateCount) || 0;
+  deptCount.value = Number(data?.deptCount) || 0;
+  // 缺省视为可贴；接口明确 canVote=false 时禁用贴标签
+  canVote.value = data?.canVote !== false;
+
+  if (Array.isArray(data?.tags) && data.tags.length) {
+    voteTags.value = data.tags.map((tag: any) => ({
+      id: String(tag.code),
+      type: VALID_TAG_TYPES.includes(tag.colorType) ? tag.colorType : "info"
+    }));
+  }
+
+  departments.value = Array.isArray(data?.departments)
+    ? data.departments.map((dept: any) => ({
+        deptId: String(dept?.deptId ?? UNASSIGNED_DEPT_ID),
+        deptName: dept?.deptName || "",
+        count: Number(dept?.count) || 0
+      }))
+    : [];
+
+  const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
+  const avatarSources: unknown[] = [];
+  people.value = candidates.map((emp: any, index: number) => {
+    avatarSources.push(emp?.avatarUrl);
+    return {
+      key: String(emp?.userId ?? emp?.id ?? emp?.fullName ?? `emp-${index}`),
+      name: emp?.fullName || emp?.name || "",
+      deptId:
+        emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
+          ? String(emp.deptId)
+          : UNASSIGNED_DEPT_ID,
+      deptName: emp?.deptName || "",
+      avatar: "",
+      isSelf: !!emp?.isSelf
+    };
+  });
+
+  // 头像异步补齐，不阻塞成员列表展示；限制并发避免瞬间打爆下载接口
+  const AVATAR_CONCURRENCY = 8;
+  let avatarCursor = 0;
+  const loadNextAvatar = async (): Promise<void> => {
+    while (avatarCursor < avatarSources.length) {
+      const index = avatarCursor++;
+      const raw = avatarSources[index];
+      if (!raw) continue;
+      try {
+        const url = await resolveAvatar(raw);
+        if (url && people.value[index]) people.value[index].avatar = url;
+      } catch {
+        // 单个头像失败不影响列表
+      }
+    }
+  };
+  void Promise.all(
+    Array.from({ length: AVATAR_CONCURRENCY }, () => loadNextAvatar())
+  );
+};
+
 const loadVoteData = async () => {
   loading.value = true;
   loadError.value = false;
   try {
-    const [tree, records] = await Promise.all([
-      fetchDeptTreeData(),
-      fetchEmployeeRecords()
+    const [candidatesRes, mineRes]: any[] = await Promise.all([
+      getVoteCandidates(),
+      getMyVoteTags()
     ]);
-    deptTree.value = tree;
-    // 与管理员仪表盘组织树保持一致：仅取佩蒂智创基地员工，并应用统一排除名单（如「沈皓钰2」）
-    const hangzhouEmployees = filterExcludedEmployees(records).filter(
-      (emp: any) => (emp.site || "") === HANGZHOU_SITE
-    );
-    const avatarSources: unknown[] = [];
-    people.value = hangzhouEmployees.map((emp: any, index: number) => {
-      avatarSources.push(emp.avatarUrl);
-      return {
-        key: String(emp.userId ?? emp.id ?? emp.fullName ?? `emp-${index}`),
-        name: emp.fullName || emp.name || "",
-        deptId: emp.deptId != null ? String(emp.deptId) : "",
-        avatar: ""
-      };
-    });
-    // 头像异步补齐，不阻塞成员列表展示
-    avatarSources.forEach((raw, index) => {
-      if (!raw) return;
-      resolveAvatar(raw)
-        .then(url => {
-          if (url && people.value[index]) people.value[index].avatar = url;
-        })
-        .catch(() => {});
-    });
+    if (candidatesRes?.code !== 200) {
+      throw new Error(candidatesRes?.msg || t("vote.loadFailed"));
+    }
+    if (mineRes?.code !== 200) {
+      throw new Error(mineRes?.msg || t("vote.loadFailed"));
+    }
+    applyCandidatesData(candidatesRes.data || {});
+    applyMineRecords(mineRes.data);
   } catch (error) {
-    console.error("获取投票成员失败:", error);
+    console.error("获取投票数据失败:", error);
     loadError.value = true;
     people.value = [];
+    departments.value = [];
+    myTagsMap.value = {};
+    candidateCount.value = 0;
+    deptCount.value = 0;
   } finally {
     loading.value = false;
   }
@@ -525,42 +473,24 @@ const loadVoteData = async () => {
 //#endregion
 
 //#region 按部门分组 + 搜索
-const buildDeptOrderMap = (tree: any[]): Map<string, number> => {
-  const order = new Map<string, number>();
-  let index = 0;
-  const walk = (nodes: any[]) => {
-    (nodes || []).forEach(node => {
-      if (!node) return;
-      if (node.deptId !== undefined && node.deptId !== null) {
-        order.set(String(node.deptId), index++);
-      }
-      walk(node.children || []);
-    });
-  };
-  walk(tree);
-  return order;
-};
-
-const buildDeptGroups = (list: VotePerson[], tree: any[]): DeptGroup[] => {
-  const pathMap = buildDeptPathMap(tree);
-  const orderMap = buildDeptOrderMap(tree);
-  const hasTree = pathMap.size > 0;
+const buildDeptGroups = (
+  list: VotePerson[],
+  deptList: VoteDeptOption[]
+): DeptGroup[] => {
+  const meta = new Map<string, { name: string; order: number }>();
+  deptList.forEach((dept, index) => {
+    meta.set(dept.deptId, { name: dept.deptName, order: index });
+  });
   const groups = new Map<string, DeptGroup>();
 
   list.forEach(person => {
-    const chain = person.deptId ? pathMap.get(person.deptId) : undefined;
-    const matched = !!(chain && chain.length);
-    const groupKey = matched ? `dept:${person.deptId}` : UNASSIGNED_KEY;
+    const groupKey = person.deptId || UNASSIGNED_DEPT_ID;
     if (!groups.has(groupKey)) {
-      const fallbackName = hasTree
-        ? t("vote.unassignedDept")
-        : t("vote.allMembers");
+      const deptMeta = meta.get(groupKey);
       groups.set(groupKey, {
         key: groupKey,
-        name: matched ? chain!.join(" / ") : fallbackName,
-        order: matched
-          ? (orderMap.get(person.deptId) ?? Number.MAX_SAFE_INTEGER)
-          : Number.MAX_SAFE_INTEGER,
+        name: deptMeta?.name || person.deptName || t("vote.unassignedDept"),
+        order: deptMeta?.order ?? Number.MAX_SAFE_INTEGER,
         people: []
       });
     }
@@ -570,7 +500,7 @@ const buildDeptGroups = (list: VotePerson[], tree: any[]): DeptGroup[] => {
   const compareName = (a: VotePerson, b: VotePerson) =>
     a.name.localeCompare(b.name, "zh-CN");
   return [...groups.values()]
-    .sort((a, b) => a.order - b.order)
+    .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "zh-CN"))
     .map(group => ({
       ...group,
       people: [...group.people].sort(compareName)
@@ -578,7 +508,7 @@ const buildDeptGroups = (list: VotePerson[], tree: any[]): DeptGroup[] => {
 };
 
 const deptGroups = computed(() =>
-  buildDeptGroups(people.value, deptTree.value)
+  buildDeptGroups(people.value, departments.value)
 );
 
 watch(deptGroups, groups => {
@@ -615,19 +545,22 @@ const visibleGroups = computed(() => {
     .filter(group => group.people.length > 0);
 });
 
-/** 部门下拉选项：带上人数，便于快速辨认 */
+/** 部门下拉选项：使用接口返回的 departments（含人数） */
 const deptOptions = computed(() => [
   {
     key: "all",
     label: `${t("vote.allDepts")} · ${t("vote.peopleCount", {
-      count: people.value.length
+      count: candidateCount.value
     })}`
   },
-  ...deptGroups.value.map(group => ({
-    key: group.key,
-    label: `${group.name} · ${t("vote.peopleCount", {
-      count: group.people.length
-    })}`
+  ...departments.value.map(dept => ({
+    key: dept.deptId,
+    label: `${dept.deptName || t("vote.unassignedDept")} · ${t(
+      "vote.peopleCount",
+      {
+        count: dept.count
+      }
+    )}`
   }))
 ]);
 //#endregion
@@ -663,7 +596,7 @@ onMounted(loadVoteData);
   }
 
   .vote-page .vote-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
   }
@@ -815,7 +748,7 @@ onMounted(loadVoteData);
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(3, minmax(76px, 1fr));
+  grid-template-columns: repeat(2, minmax(76px, 1fr));
   gap: 10px;
 }
 
@@ -1142,45 +1075,16 @@ onMounted(loadVoteData);
   white-space: nowrap;
 }
 
-.vote-person-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-  min-height: 22px;
-}
-
-.vote-person-tags-empty {
-  font-size: 12px;
-  color: #c0c4cc;
-}
-
-.vote-btn {
+.vote-self-badge {
   flex: none;
-  min-width: 74px;
-}
-
-/* 未投：浅紫底描边，hover 渐变实心；已投：紫粉渐变实心 */
-.vote-btn.el-button--primary.is-plain {
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
   color: #6366f1;
   background: #eef2ff;
-  border-color: #c7d2fe;
-}
-
-.vote-btn.el-button--primary.is-plain:hover {
-  color: #fff;
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
-  border-color: transparent;
-}
-
-.vote-btn.el-button--primary:not(.is-plain) {
-  background: linear-gradient(135deg, #6366f1 0%, #a855f7 52%, #ec4899 100%);
-  border-color: transparent;
-  box-shadow: 0 8px 14px -8px rgb(139 92 246 / 75%);
-}
-
-.vote-btn.el-button--primary:not(.is-plain):hover {
-  filter: brightness(1.06);
+  border: 1px solid #c7d2fe;
+  border-radius: 999px;
 }
 
 /* 部门下拉弹层挂载在 body 下：选中 / 悬停色与投票模块的靛蓝主题一致 */
@@ -1196,37 +1100,7 @@ onMounted(loadVoteData);
   background-color: #6366f1;
 }
 
-/* ===== 标签投票弹层 ===== */
-.vote-tag-picker-head {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
-.vote-tag-picker-title {
-  font-size: 14px;
-  font-weight: 700;
-  color: #1f2937;
-}
-
-.vote-tag-picker-quota {
-  flex: none;
-  padding: 1px 8px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #6366f1;
-  background: #eef2ff;
-  border-radius: 999px;
-}
-
-.vote-tag-picker-tip {
-  margin-bottom: 10px;
-  font-size: 12px;
-  color: #909399;
-}
-
+/* ===== 卡片内的文化标签按钮 ===== */
 .vote-tag-options {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1268,6 +1142,10 @@ onMounted(loadVoteData);
 .vote-tag-option.is-locked {
   cursor: not-allowed;
   opacity: 0.45;
+}
+
+.vote-tag-option:disabled {
+  cursor: not-allowed;
 }
 
 .vote-tag-option.is-locked:hover {
@@ -1314,6 +1192,17 @@ onMounted(loadVoteData);
 .vote-tag-option-check {
   flex: none;
   font-size: 13px;
+}
+
+/* 当前账号无贴标签资格提示 */
+.vote-no-permission {
+  padding: 8px 12px;
+  margin-bottom: 14px;
+  font-size: 13px;
+  color: #b45309;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 10px;
 }
 
 /* 空态 */

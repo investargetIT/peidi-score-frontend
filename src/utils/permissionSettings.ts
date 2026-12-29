@@ -80,5 +80,6 @@ export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
 /**
  * 侧边栏「投票」是否可见 / 可访问。
  * 目前仅白名单内人员（沈皓钰）可见；路由、菜单、守卫会自动跟随。
+ * 后续向全员开放时，改成 `true`（或按需扩展到白名单）即可。
  */
 export const canAccessVote = (): boolean => hasModulePermission("vote");

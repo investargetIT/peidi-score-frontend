@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import LayFrame from "../lay-frame/index.vue";
 import LayFooter from "../lay-footer/index.vue";
+import ReBackTop from "@/components/ReBackTop/index.vue";
 import { useTags } from "@/layout/hooks/useTag";
 import { useGlobal, isNumber } from "@pureadmin/utils";
-import BackTopIcon from "@/assets/svg/back_top.svg?component";
 import { h, computed, Transition, defineComponent } from "vue";
 import { usePermissionStoreHook } from "@/store/modules/permission";
 
@@ -130,12 +130,6 @@ const transitionMain = defineComponent({
                 'flex-direction': 'column'
               }"
             >
-              <!-- <el-backtop
-                title="回到顶部"
-                target=".app-main .el-scrollbar__wrap"
-              >
-                <BackTopIcon />
-              </el-backtop> -->
               <div class="grow">
                 <transitionMain :route="route">
                   <keep-alive
@@ -159,6 +153,7 @@ const transitionMain = defineComponent({
                 </transitionMain>
               </div>
               <LayFooter v-if="!hideFooter" />
+              <ReBackTop />
             </el-scrollbar>
             <div v-else class="grow">
               <transitionMain :route="route">
@@ -181,6 +176,7 @@ const transitionMain = defineComponent({
                   class="main-content"
                 />
               </transitionMain>
+              <ReBackTop />
             </div>
           </template>
         </LayFrame>

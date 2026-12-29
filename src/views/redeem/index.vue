@@ -1,6 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import type { TabsPaneContext } from "element-plus";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref
+} from "vue";
 import { Location, Refresh, List } from "@element-plus/icons-vue";
 import dayjs from "dayjs";
 import CardList from "./components/cardList/index.vue";
@@ -21,6 +27,14 @@ import { isInRedeemTime, getRedeemTimeState } from "./utils";
 import { isRedeemSoldOut } from "@/utils/redeem";
 
 const { t } = useI18n();
+
+const rootRef = ref<HTMLElement | null>(null);
+// 移动端检测：用于响应式样式和切 tab 滚动
+const isMobile = ref(false);
+let mobileMediaQuery: MediaQueryList | null = null;
+const handleMobileChange = (e: MediaQueryListEvent | MediaQueryList) => {
+  isMobile.value = e.matches;
+};
 
 const points = ref([0, 0]);
 
@@ -218,8 +232,29 @@ const source = computed(() => {
   return list.filter(item => !isRedeemSoldOut(item) && isInRedeemTime(item));
 });
 
-const handleClick = (tab: TabsPaneContext, event: Event) => {
-  // console.log(tab, event, tab.props.name);
+// 移动端切换分类后：滚动回分类栏顶部，让新列表从头展示，避免停留在上一分类的滚动位置
+const handleClick = () => {
+  if (!isMobile.value) return;
+  nextTick(() => {
+    const root = rootRef.value;
+    const tabsEl = root?.querySelector<HTMLElement>(
+      ".peidi-el-tabs-modern-tabs"
+    );
+    if (!root || !tabsEl) return;
+    const scroller = root.closest<HTMLElement>(".el-scrollbar__wrap");
+    if (scroller) {
+      const offset =
+        tabsEl.getBoundingClientRect().top -
+        scroller.getBoundingClientRect().top;
+      scroller.scrollTo({
+        top: Math.max(scroller.scrollTop + offset - 8, 0),
+        behavior: "smooth"
+      });
+      return;
+    }
+    const top = tabsEl.getBoundingClientRect().top + window.scrollY - 8;
+    window.scrollTo({ top: Math.max(top, 0), behavior: "smooth" });
+  });
 };
 
 // 接口 imageUrl 为带签名的临时地址（有效期 1 小时），页面停留较长时每 50 分钟自动重新拉取
@@ -430,6 +465,9 @@ const refreshPage = async () => {
 };
 
 onMounted(async () => {
+  mobileMediaQuery = window.matchMedia("(max-width: 768px)");
+  isMobile.value = mobileMediaQuery.matches;
+  mobileMediaQuery.addEventListener("change", handleMobileChange);
   pageLoading.value = true;
   try {
     // 先定位当前用户所属基地，再按基地拉取可兑换商品
@@ -456,28 +494,27 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   if (goodsRefreshTimer) clearInterval(goodsRefreshTimer);
   document.removeEventListener("visibilitychange", handleGoodsVisibilityChange);
+  mobileMediaQuery?.removeEventListener("change", handleMobileChange);
 });
 </script>
 
 <template>
-  <div>
+  <div ref="rootRef" :class="{ 'is-mobile': isMobile }">
     <!-- 顶部卡片：积分兑换 + 基地选择 -->
     <div class="redeem-top-card">
       <div class="redeem-header">
-        <div class="flex justify-start items-end">
-          <h2 class="text-2xl font-bold mr-[24px]">
-            {{ t("redeem.redeemTitle") }}
-          </h2>
-          <span class="w-[480px]">
+        <div class="redeem-header-main">
+          <h2 class="redeem-title">{{ t("redeem.redeemTitle") }}</h2>
+          <div class="redeem-points">
             <span class="peidi-redeem-title">{{
               t("redeem.longTermPoints")
             }}</span>
-            <span class="peidi-redeem-points mr-[16px]">{{ points[0] }}</span>
-            <span class="peidi-redeem-title">{{
+            <span class="peidi-redeem-points">{{ points[0] }}</span>
+            <span class="peidi-redeem-title redeem-points-gap">{{
               t("redeem.exchangeablePoints")
             }}</span>
             <span class="peidi-redeem-points">{{ points[1] }}</span>
-          </span>
+          </div>
         </div>
         <div class="redeem-header-actions">
           <label class="only-redeemable">
@@ -658,52 +695,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style lang="scss" scoped>
-
-
-@media (width <= 768px) {
-  .redeem-top-card {
-    padding: 16px 14px;
-    border-radius: 12px;
-  }
-}
-
-@media (width <= 768px) {
-  .skeleton-grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-  }
-
-  .skeleton-img {
-    height: 130px;
-  }
-
-  .redeem-header-actions {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-}
-
-@media (width <= 768px) {
-  .my-site-bar {
-    display: flex;
-    width: 100%;
-    padding: 6px 10px;
-    border-radius: 14px;
-  }
-
-  .my-site-select {
-    flex: 1;
-    width: auto;
-    min-width: 0;
-  }
-}
-
-@media (width <= 768px) {
-  .header-divider {
-    display: none;
-  }
-}
-
 .redeem-top-card {
   padding: 20px 24px;
   margin-bottom: 24px;
@@ -723,6 +714,25 @@ onBeforeUnmount(() => {
 
 .redeem-header:not(:last-child) {
   margin-bottom: 14px;
+}
+
+/* 标题 + 积分：桌面端同一行，移动端上下分行 */
+.redeem-header-main {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-start;
+}
+
+.redeem-title {
+  margin-right: 24px;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 32px;
+  white-space: nowrap;
+}
+
+.redeem-points {
+  width: 480px;
 }
 
 /* 当前基地 / 基地切换 */
@@ -871,6 +881,10 @@ onBeforeUnmount(() => {
   color: #0a0a0a;
 }
 
+.redeem-points-gap {
+  margin-left: 16px;
+}
+
 /* 首次加载骨架屏 */
 .goods-skeleton {
   width: 100%;
@@ -929,4 +943,135 @@ onBeforeUnmount(() => {
 }
 
 /* 顶部卡片：积分兑换 + 基地选择 */
+
+/* ===== 移动端适配（.is-mobile 由 matchMedia 768px 挂到根节点；
+   放在基础规则之后且特异性更高，保证覆盖基础样式） ===== */
+.is-mobile {
+  .redeem-top-card {
+    padding: 14px 12px;
+    margin-bottom: 14px;
+    border-radius: 12px;
+  }
+
+  .redeem-header {
+    gap: 10px;
+  }
+
+  .redeem-header:not(:last-child) {
+    margin-bottom: 10px;
+  }
+
+  .redeem-header-main {
+    flex-direction: column;
+    gap: 4px;
+    align-items: flex-start;
+    width: 100%;
+  }
+
+  .redeem-title {
+    margin-right: 0;
+    font-size: 22px;
+    line-height: 1.3;
+  }
+
+  .redeem-points {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+  }
+
+  .peidi-redeem-title {
+    font-size: 13px;
+  }
+
+  .peidi-redeem-points {
+    margin-left: 6px;
+    font-size: 15px;
+  }
+
+  .redeem-points-gap {
+    margin-left: 14px;
+  }
+
+  .redeem-header-actions {
+    gap: 8px;
+    width: 100%;
+  }
+
+  .redeem-header-actions :deep(.el-button) {
+    height: 34px;
+    padding: 0 14px;
+  }
+
+  .redeem-header-actions :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+
+  .only-redeemable {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 34px;
+    padding: 0 12px;
+  }
+
+  .redeem-refresh-btn {
+    flex: 0 0 auto;
+  }
+
+  /* 「我的兑换记录」独占一行、通栏，避免换行后左右错位 */
+  .redeem-records-btn {
+    flex: 1 1 100%;
+    margin-left: 0;
+  }
+
+  .header-divider {
+    display: none;
+  }
+
+  .my-site-bar {
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    border-radius: 14px;
+  }
+
+  .my-site-select {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .my-site-select :deep(.el-select__wrapper) {
+    min-height: 28px;
+  }
+
+  .skeleton-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .skeleton-card {
+    padding: 6px;
+  }
+
+  .skeleton-img {
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
+
+  .skeleton-title {
+    height: 14px;
+    margin-top: 8px;
+  }
+
+  .skeleton-text {
+    height: 12px;
+    margin-top: 6px;
+  }
+
+  :deep(.peidi-el-tabs-modern-tabs .el-tabs__content) {
+    padding: 12px !important;
+  }
+}
 </style>

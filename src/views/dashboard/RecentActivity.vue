@@ -28,20 +28,23 @@
         </div>
       </div>
     </div>
-    <div class="activity-pagination">
-      <el-pagination
-        layout="total,prev, pager, next"
-        :page-size="pageSize"
-        :total="activities.length"
-        v-model:current-page="currentPage"
-      />
-    </div>
+    <re-pagination
+      v-model:current-page="currentPage"
+      :page-size="pageSize"
+      :total="activities.length"
+      desktop-layout="total, prev, pager, next"
+      align="left"
+      :background="false"
+      :margin-top="24"
+      :margin-bottom="8"
+    />
   </el-card>
 </template>
 
 <script setup>
 import { defineProps, ref, computed } from "vue";
 import { Clock } from "@element-plus/icons-vue";
+import RePagination from "@/components/RePagination/index.vue";
 import dayjs from "dayjs";
 const props = defineProps({
   activities: { type: Array, default: () => [] }
@@ -120,12 +123,5 @@ const pagedActivities = computed(() => {
   font-size: 17px;
   font-weight: bold;
   color: #db2828;
-}
-
-.activity-pagination {
-  display: flex;
-  justify-content: start;
-  margin-top: 24px;
-  margin-bottom: 8px;
 }
 </style>

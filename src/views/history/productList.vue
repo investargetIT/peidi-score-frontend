@@ -80,18 +80,12 @@
       <div v-else class="history-empty">{{ t("table.emptyText") }}</div>
     </div>
 
-    <div class="pagination-row">
-      <el-pagination
-        @current-change="handlePageChange"
-        :current-page="pagination.pageNo"
-        :page-size="pagination.pageSize"
-        :total="pagination.total"
-        background
-        :layout="
-          isMobile ? 'prev, pager, next' : 'total, prev, pager, next, jumper'
-        "
-      />
-    </div>
+    <re-pagination
+      :current-page="pagination.pageNo"
+      :page-size="pagination.pageSize"
+      :total="pagination.total"
+      @current-change="handlePageChange"
+    />
   </div>
 </template>
 
@@ -100,6 +94,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import { useI18n } from "vue-i18n";
 import { getScoreHistoryList } from "@/api/pmApi.ts";
 import { debounce, storageLocal } from "@pureadmin/utils";
+import RePagination from "@/components/RePagination/index.vue";
 import dayjs from "dayjs";
 
 const { t, locale } = useI18n();
@@ -210,13 +205,6 @@ defineExpose({
   font-size: 18px;
   color: #888;
   text-align: center;
-}
-
-.pagination-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 14px;
 }
 
 /* 紧凑行高与单元格内边距 */

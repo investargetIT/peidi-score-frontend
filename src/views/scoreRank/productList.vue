@@ -1,5 +1,39 @@
 <template>
-  <div>
+  <div ref="rootRef" :class="{ 'is-mobile': isMobile }">
+    <!-- 我的排名 -->
+    <div v-if="!loading" class="my-rank-bar">
+      <div class="my-rank-main">
+        <span class="my-rank-label">{{ t("leaderboard.myRank") }}</span>
+        <template v-if="myRankInfo">
+          <span
+            v-if="myRankInfo.rank <= 3"
+            class="rank-medal"
+            :class="'rank-medal-' + myRankInfo.rank"
+            >{{ myRankInfo.rank }}</span
+          >
+          <span v-else class="my-rank-num">#{{ myRankInfo.rank }}</span>
+          <span class="my-rank-total">/ {{ myRankInfo.total }}</span>
+          <span class="my-rank-name">{{ myRankInfo.record.fullName }}</span>
+          <span class="my-rank-points">
+            {{ pointColumnLabel }}
+            {{ changeNumberFormat(myRankInfo.record[pointColumnProp]) }}
+          </span>
+        </template>
+        <span v-else class="my-rank-empty">{{
+          t("leaderboard.notRanked")
+        }}</span>
+      </div>
+      <el-button
+        v-if="myRankInfo"
+        class="my-rank-locate"
+        type="primary"
+        link
+        @click="goToMyRank"
+      >
+        {{ t("leaderboard.goToMe") }}
+      </el-button>
+    </div>
+
     <!-- 桌面端：表格 -->
     <el-table
       v-if="!isMobile"
@@ -10,6 +44,7 @@
       stripe
       style="width: 100%"
       header-row-class-name="rank-header-row"
+      :row-class-name="rowClassName"
     >
       <template #empty>
         <div class="rank-empty">{{ t("table.emptyText") }}</div>
@@ -34,6 +69,9 @@
               class="rank-avatar"
             />
             <span class="rank-name">{{ scope.row.fullName }}</span>
+            <span v-if="isCurrentUser(scope.row)" class="me-tag">
+              {{ t("leaderboard.you") }}
+            </span>
           </div>
         </template>
       </el-table-column>
@@ -58,6 +96,7 @@
           v-for="(row, idx) in tableData"
           :key="idx"
           class="mobile-rank-card"
+          :class="{ 'is-me': isCurrentUser(row) }"
         >
           <span
             v-if="globalRank(idx) <= 3"
@@ -72,6 +111,9 @@
             class="mobile-rank-avatar"
           />
           <span class="mobile-rank-name">{{ row.fullName }}</span>
+          <span v-if="isCurrentUser(row)" class="me-tag">
+            {{ t("leaderboard.you") }}
+          </span>
           <span class="mobile-rank-points">{{
             changeNumberFormat(row[pointColumnProp])
           }}</span>
@@ -79,28 +121,29 @@
       </template>
       <div v-else class="rank-empty">{{ t("table.emptyText") }}</div>
     </div>
-    <div class="pagination-row">
-      <el-pagination
-        @current-change="handlePageChange"
-        :current-page="pagination.pageNo"
-        :page-size="pagination.pageSize"
-        :total="pagination.total"
-        background
-        :small="isMobile"
-        :pager-count="isMobile ? 5 : 7"
-        :layout="
-          isMobile ? 'prev, pager, next' : 'total, prev, pager, next, jumper'
-        "
-      />
-    </div>
+    <re-pagination
+      :current-page="pagination.pageNo"
+      :page-size="pagination.pageSize"
+      :total="pagination.total"
+      @current-change="handlePageChange"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { changeNumberFormat } from "@/utils/common";
-import { ref, watch, computed, onMounted, onBeforeUnmount } from "vue";
+import {
+  ref,
+  watch,
+  computed,
+  nextTick,
+  onMounted,
+  onBeforeUnmount
+} from "vue";
 import { useI18n } from "vue-i18n";
 import { getScoreRankList, getFileDownLoadPath } from "@/api/pmApi.ts";
+import { getCurrentUserId } from "@/utils/permissionSettings";
+import RePagination from "@/components/RePagination/index.vue";
 import Avatar from "@/assets/user.jpg";
 
 const props = defineProps({
@@ -116,6 +159,7 @@ const props = defineProps({
 
 const loading = ref(true);
 const { t } = useI18n();
+const rootRef = ref(null);
 const tableData = ref([]);
 const pagination = ref({
   pageNo: 1,
@@ -212,6 +256,50 @@ const handlePageChange = (pageNo: number) => {
 const globalRank = (rowIndex: number) =>
   rowIndex + 1 + (pagination.value.pageNo - 1) * pagination.value.pageSize;
 
+// ===== 当前登录用户 =====
+// 登录缓存里的 dataSource.id 是用户中心 id，对应排行榜记录的 userId（兼容 id 同源的情况）
+const currentUserId = getCurrentUserId();
+
+const isCurrentUser = (row: any) => {
+  if (!currentUserId || !row) return false;
+  return [row.userId, row.id].some(
+    value =>
+      value !== undefined && value !== null && String(value) === currentUserId
+  );
+};
+
+// 当前口径下我的排名：全量数据已按当前积分字段倒序，下标 + 1 即全局名次
+const myRankInfo = computed(() => {
+  if (!currentUserId) return null;
+  const records = cache.value[props.pointType]?.records || [];
+  const index = records.findIndex(isCurrentUser);
+  if (index === -1) return null;
+  return {
+    rank: index + 1,
+    total: records.length,
+    record: records[index]
+  };
+});
+
+const rowClassName = ({ row }: { row: any }) =>
+  isCurrentUser(row) ? "is-me-row" : "";
+
+// 跳转到我所在的页码，并滚动到我的那一行
+const goToMyRank = async () => {
+  if (!myRankInfo.value) return;
+  const targetPage =
+    Math.floor((myRankInfo.value.rank - 1) / pagination.value.pageSize) + 1;
+  if (pagination.value.pageNo !== targetPage) {
+    pagination.value.pageNo = targetPage;
+    updateTableData();
+    await nextTick();
+  }
+  const target = rootRef.value?.querySelector(
+    ".is-me-row, .mobile-rank-card.is-me"
+  );
+  target?.scrollIntoView({ behavior: "smooth", block: "center" });
+};
+
 watch(
   () => props.pointType,
   () => {
@@ -244,15 +332,87 @@ defineExpose({
 });
 </script>
 <style scoped>
+/* ===== 我的排名条 ===== */
+.my-rank-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  margin-bottom: 16px;
+  background: linear-gradient(90deg, #eef5ff, #f7f8fa);
+  border: 1px solid #dbe9ff;
+  border-radius: 10px;
+}
 
+.my-rank-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
 
-/* 移动端：分页整体居中并允许换行，避免窄屏横向溢出 */
-@media (width <= 768px) {
-  .pagination-row {
-    flex-wrap: wrap;
-    justify-content: center;
-    margin-top: 12px;
-  }
+.my-rank-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.my-rank-num {
+  font-size: 16px;
+  font-weight: 700;
+  color: #409eff;
+}
+
+.my-rank-total {
+  font-size: 13px;
+  color: #909399;
+}
+
+.my-rank-name {
+  max-width: 200px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-rank-points {
+  font-size: 14px;
+  font-weight: 700;
+  color: #222;
+  white-space: nowrap;
+}
+
+.my-rank-empty {
+  font-size: 14px;
+  color: #909399;
+}
+
+.my-rank-locate {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+/* 「我」标签 */
+.me-tag {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #409eff;
+  background: #ecf5ff;
+  border: 1px solid #b3d8ff;
+  border-radius: 4px;
+}
+
+/* 当前用户所在行高亮 */
+.rank-table :deep(.el-table__row.is-me-row td.el-table__cell) {
+  background: #eaf4ff !important;
 }
 
 .rank-empty {
@@ -260,13 +420,6 @@ defineExpose({
   font-size: 18px;
   color: #888;
   text-align: center;
-}
-
-.pagination-row {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 14px;
 }
 
 /* 紧凑行高与单元格内边距 */
@@ -374,6 +527,11 @@ defineExpose({
   border-radius: 10px;
 }
 
+.mobile-rank-card.is-me {
+  background: #eaf4ff;
+  border-color: #b3d8ff;
+}
+
 .mobile-rank-normal {
   flex-shrink: 0;
   width: 28px;
@@ -404,5 +562,17 @@ defineExpose({
   font-weight: 700;
   color: #222;
   white-space: nowrap;
+}
+
+/* ===== 移动端适配 =====
+   .is-mobile 由 isMobile（matchMedia 768px）动态挂到根节点，
+   放在基础规则之后且特异性更高，保证能覆盖基础样式。
+   分页器样式已抽到公共组件 RePagination */
+.is-mobile .my-rank-bar {
+  padding: 10px 12px;
+}
+
+.is-mobile .my-rank-locate {
+  margin-left: auto;
 }
 </style>

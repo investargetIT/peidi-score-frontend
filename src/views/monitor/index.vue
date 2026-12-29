@@ -92,6 +92,13 @@
           </div>
         </transition>
       </el-tab-pane>
+      <el-tab-pane v-if="voteHrAdmin" :label="t('monitor.vote')" name="vote">
+        <transition name="fade-transform" mode="out-in">
+          <div v-if="activeTab === 'vote'" key="vote">
+            <VoteTagManage />
+          </div>
+        </transition>
+      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
@@ -105,6 +112,7 @@ import ManageScore from "./ManageScore.vue";
 import RedeemManage from "./RedeemManage.vue";
 import HistoryScore from "./HistoryScore.vue";
 import TaskList from "./TaskList.vue";
+import VoteTagManage from "./VoteTagManage.vue";
 import avatarImg from "@/assets/login/avatar.svg";
 import {
   getUserList,
@@ -113,6 +121,7 @@ import {
   deleteUser
 } from "@/api/pmApi.ts";
 import { getTeamBuildingExpenses } from "@/api/user.ts";
+import { getVoteCandidates } from "@/api/vote";
 import { getFundMonthsWithHireDate } from "@/utils/fund";
 import { storageLocal } from "@pureadmin/utils";
 import OperationHistory from "./OperationHistory.vue";
@@ -128,9 +137,12 @@ const { t } = useI18n();
 const TAB_STORAGE_KEY = "monitorActiveTab";
 const route = useRoute();
 const router = useRouter();
+// 是否 HR 投票后台白名单（由候选人接口的 hrAdmin 标识返回），控制「投票管理」Tab 显隐
+const voteHrAdmin = ref(false);
 const validTabNames = () => {
   const names = ["manage", "history", "operation", "exchange"];
   if (isSiteHangzhou()) names.push("task");
+  if (voteHrAdmin.value) names.push("vote");
   return names;
 };
 const resolveQueryTab = value => {
@@ -170,6 +182,9 @@ const mobileTabs = computed(() => {
     list.push({ name: "task", label: t("monitor.task") });
   }
   list.push({ name: "exchange", label: t("redeemManage.tabTitle") });
+  if (voteHrAdmin.value) {
+    list.push({ name: "vote", label: t("monitor.vote") });
+  }
   return list;
 });
 
@@ -493,7 +508,27 @@ const getPreviewUrl = async (file, userId) => {
   }
 };
 
+// 获取当前用户是否具备 HR 投票后台权限（后端 voteHrAdmin 白名单，决定「投票管理」Tab 是否显示）
+const initVoteHrAdmin = async () => {
+  try {
+    const res = await getVoteCandidates();
+    voteHrAdmin.value = res?.code === 200 && res?.data?.hrAdmin === true;
+  } catch {
+    voteHrAdmin.value = false;
+  }
+  if (voteHrAdmin.value) {
+    // 初始化时权限尚未返回，地址栏/缓存里的 vote Tab 会被回退，这里恢复一次
+    const wanted = resolveQueryTab(route.query.tab) || readStoredTab();
+    if (wanted === "vote" && activeTab.value !== "vote") {
+      activeTab.value = "vote";
+    }
+  } else if (activeTab.value === "vote") {
+    activeTab.value = "manage";
+  }
+};
+
 onMounted(async () => {
+  initVoteHrAdmin();
   await fetchSearchValue();
   await fetchUserListData();
   loading.value = false;
@@ -616,14 +651,14 @@ defineExpose({
 .monitor-tabs {
   flex-shrink: 0;
   padding: 6px;
-  margin-bottom: 24px;
-  background: #f1f5f9;
-  border: 1px solid #eef0f3;
+  margin-bottom: 20px;
+  background: #fff;
+  border: 1px solid #e9edf5;
   border-radius: 14px;
-  box-shadow: 0 4px 16px rgb(15 23 42 / 4%);
+  box-shadow: 0 6px 20px -14px rgb(15 23 42 / 28%);
 }
 
-/* 分段式 tab：浅灰底座 + 白色圆角胶囊高亮（:deep 需平铺，不能嵌在 .monitor-tabs 内） */
+/* 顶部分段式 Tab：等宽分段 + 蓝色胶囊高亮（:deep 需平铺，不能嵌在 .monitor-tabs 内） */
 .monitor-tabs :deep(.el-tabs__header) {
   height: auto;
   padding: 0;
@@ -634,39 +669,43 @@ defineExpose({
 
 .monitor-tabs :deep(.el-tabs__nav) {
   display: flex;
+  gap: 4px;
   width: 100%;
-  height: 44px;
+  height: 42px;
   background: transparent;
 }
 
 .monitor-tabs :deep(.el-tabs__item) {
   flex: 1 1 0;
   min-width: 0;
-  height: 44px;
-  margin: 0 4px;
-  font-size: 15px;
+  height: 42px;
+  padding: 0 12px;
+  margin: 0;
+  font-size: 14px;
   font-weight: 500;
-  line-height: 44px;
-  color: #64748b;
+  line-height: 42px;
+  color: #606266;
   text-align: center;
+  white-space: nowrap;
   background: transparent;
   border: none !important;
   border-radius: 10px;
   transition:
-    color 0.25s,
-    background-color 0.25s,
-    box-shadow 0.25s;
+    color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .monitor-tabs :deep(.el-tabs__item:hover) {
   color: #2563eb;
-  background: rgb(255 255 255 / 70%);
+  background: #f4f7ff;
 }
 
 .monitor-tabs :deep(.el-tabs__item.is-active) {
-  color: #2563eb;
-  background: #fff;
-  box-shadow: 0 2px 10px rgb(37 99 235 / 12%);
+  font-weight: 600;
+  color: #fff;
+  background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+  box-shadow: 0 6px 14px -6px rgb(37 99 235 / 55%);
 }
 
 .monitor-tabs :deep(.el-tabs__active-bar),

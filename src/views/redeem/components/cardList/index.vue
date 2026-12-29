@@ -8,6 +8,7 @@ import {
   onBeforeUnmount,
   onMounted,
   reactive,
+  ref,
   watch
 } from "vue";
 import { hasRedeemTime, isInRedeemTime, getRedeemTimeState } from "../../utils";
@@ -16,6 +17,18 @@ import { isRedeemSoldOut } from "@/utils/redeem";
 import { ZoomIn } from "@element-plus/icons-vue";
 
 const { t } = useI18n();
+
+// 移动端检测：<768px 时切换为两列紧凑卡片
+const isMobile = ref(false);
+let mobileMediaQuery: MediaQueryList | null = null;
+const handleMobileChange = (e: MediaQueryListEvent | MediaQueryList) => {
+  isMobile.value = e.matches;
+};
+onMounted(() => {
+  mobileMediaQuery = window.matchMedia("(max-width: 768px)");
+  isMobile.value = mobileMediaQuery.matches;
+  mobileMediaQuery.addEventListener("change", handleMobileChange);
+});
 
 const IMAGE_BASE_URL =
   "https://api.peidigroup.cn/ui/common/download?objectName=";
@@ -174,11 +187,12 @@ onBeforeUnmount(() => {
   titleResizeObserver?.disconnect();
   titleResizeObserver = null;
   titleRefs.clear();
+  mobileMediaQuery?.removeEventListener("change", handleMobileChange);
 });
 </script>
 
 <template>
-  <div class="goods-grid">
+  <div class="goods-grid" :class="{ 'is-mobile': isMobile }">
     <el-card
       v-for="item in props.source"
       :key="item.id"
@@ -289,25 +303,6 @@ onBeforeUnmount(() => {
 </template>
 
 <style lang="scss" scoped>
-@media (width <= 768px) {
-  .goods-grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-  }
-
-  .goods-card :deep(.el-card__body) {
-    padding: 8px;
-  }
-
-  .cover-mask-badge {
-    width: 76px;
-    height: 76px;
-    padding: 6px;
-    font-size: 14px;
-    letter-spacing: 0.5px;
-  }
-}
-
 .goods-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
@@ -508,5 +503,97 @@ onBeforeUnmount(() => {
 
 .goods-card:hover .cover-zoom-hint {
   background: rgb(0 0 0 / 72%);
+}
+
+/* ===== 移动端：两列紧凑卡片（.is-mobile 由 matchMedia 768px 挂到根节点） ===== */
+.goods-grid.is-mobile {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  .goods-card {
+    border-radius: 10px;
+  }
+
+  .goods-card :deep(.el-card__body) {
+    padding: 6px;
+  }
+
+  .goods-cover {
+    border-radius: 6px;
+  }
+
+  .goods-title {
+    min-height: 54px;
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  :deep(.el-tag) {
+    height: 20px;
+    padding: 0 7px;
+    font-size: 11px;
+  }
+
+  .goods-tags {
+    gap: 4px;
+    min-height: 20px;
+    margin-top: 6px;
+  }
+
+  .goods-time {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+
+  /* 时间值放不下时允许折行，避免撑破卡片 */
+  .goods-time-row {
+    flex-wrap: wrap;
+    row-gap: 0;
+    white-space: normal;
+  }
+
+  .goods-stock {
+    margin-top: 4px;
+    font-size: 11px;
+  }
+
+  .goods-footer {
+    gap: 4px;
+    padding-top: 8px;
+  }
+
+  .goods-price {
+    font-size: 15px;
+  }
+
+  .goods-unit {
+    font-size: 11px;
+  }
+
+  .goods-footer :deep(.el-button) {
+    height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  .cover-mask-badge {
+    width: 68px;
+    height: 68px;
+    padding: 5px;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+  }
+
+  .cover-zoom-hint {
+    right: 6px;
+    bottom: 6px;
+    padding: 4px;
+  }
+
+  /* 小卡片上空间有限，只保留放大图标 */
+  .cover-zoom-hint span {
+    display: none;
+  }
 }
 </style>
