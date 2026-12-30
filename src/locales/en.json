@@ -275,12 +275,13 @@
     "exportSuccess": "Export Success",
     "exportFailed": "Export Failed",
     "exportLoading": "Exporting...",
-    "batchPass": "Batch Pass Current Page",
+    "batchPass": "Approve All Pending",
     "confirmBatchPass": "Are you sure you want to pass the selected exchange records on the current page?",
-    "batchPassSuccess": "Batch Pass Success",
+    "batchPassSuccess": "Approved {count} records",
     "batchPassFailed": "Batch Pass Failed",
-    "noPendingRecords": "Current page has no pending records",
-    "batchPassPartial": "Batch pass success {count} records, failed {failed} records"
+    "noPendingRecords": "No pending records",
+    "batchPassPartial": "Approved {succeeded}, failed {failed}",
+    "confirmBatchPassAll": "There are {count} pending records. Approve all of them?"
   },
   "redeemManage": {
     "tabTitle": "Redeem Management",

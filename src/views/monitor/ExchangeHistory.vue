@@ -84,7 +84,12 @@
 
       <div class="filter-actions">
         <Space>
-          <el-button type="primary" @click="handleBatchPass">
+          <el-button
+            type="primary"
+            :loading="batchPassing"
+            :disabled="batchPassing"
+            @click="handleBatchPass"
+          >
             <el-icon class="el-icon--right"><Check /></el-icon>
             {{ t("redeemMonitor.batchPass") }}
           </el-button>
@@ -523,78 +528,135 @@ onMounted(async () => {
 // 监听分页参数变化
 watch(() => [pagination.pageNo, pagination.pageSize], fetchRecordPage);
 
-// 批量通过
-const handleBatchPass = () => {
+/** 一键通过进行中（防重复点击 + 按钮 loading） */
+const batchPassing = ref(false);
+/** 全量拉取待审核记录时的每页条数（与分页可选上限一致） */
+const BATCH_FETCH_PAGE_SIZE = 100;
+/** 批量审核并发数，避免一次性打爆后端接口 */
+const BATCH_UPDATE_CONCURRENCY = 5;
+
+/** 按当前基地 + 当前筛选条件，分页拉取所有待审核记录（不限当前页） */
+const fetchAllPendingRecords = async (): Promise<any[]> => {
+  const pending: any[] = [];
+  let pageNo = 1;
+  let total = 0;
+  do {
+    const res: any = await getRecordPage({
+      pageNo,
+      pageSize: BATCH_FETCH_PAGE_SIZE,
+      dataSource: mySiteId.value,
+      searchStr: handleSearchStr(),
+      sortStr: JSON.stringify([{ sortName: "createdAt", sortType: "desc" }])
+    });
+    if (res?.code !== 200) {
+      throw new Error(res?.msg || t("redeemMonitor.fetchExchangeRecordFailed"));
+    }
+    const records = Array.isArray(res.data?.records) ? res.data.records : [];
+    total = Number(res.data?.total) || 0;
+    records.forEach((item: any) => {
+      if (!item?.redeemReview) pending.push(item);
+    });
+    if (!records.length) break;
+    pageNo += 1;
+  } while ((pageNo - 1) * BATCH_FETCH_PAGE_SIZE < total);
+  return pending;
+};
+
+/** 并发执行审核（限制并发数），返回成功 / 失败条数 */
+const approveRecordsWithLimit = async (
+  items: any[],
+  updateUserId: any
+): Promise<{ succeeded: number; failed: number }> => {
+  let succeeded = 0;
+  let failed = 0;
+  let cursor = 0;
+  const worker = async () => {
+    while (cursor < items.length) {
+      const item = items[cursor++];
+      try {
+        const res: any = await updateRecord({
+          id: item.id,
+          redeemReview: 1,
+          redeemReviewUserId: updateUserId
+        });
+        if (res?.code === 200) succeeded += 1;
+        else failed += 1;
+      } catch {
+        failed += 1;
+      }
+    }
+  };
+  const workerCount = Math.min(BATCH_UPDATE_CONCURRENCY, items.length);
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return { succeeded, failed };
+};
+
+// 批量通过（一键通过全部待审核记录）
+const handleBatchPass = async () => {
+  if (batchPassing.value) return;
   const dataSource = parseDataSource();
   if (!dataSource) {
     return;
   }
+  if (mySiteId.value === "") {
+    ElMessage.warning(t("redeemMonitor.siteNotFound"));
+    return;
+  }
 
-  ElMessageBox.confirm(
-    `${t("redeemMonitor.confirmBatchPass")}`,
-    t("redeemMonitor.pass"),
-    {
-      confirmButtonText: t("redeemMonitor.confirm"),
-      cancelButtonText: t("redeemMonitor.cancel"),
-      type: "warning"
+  batchPassing.value = true;
+  try {
+    // 先全量拉取当前基地 + 当前筛选下的所有待审核记录，再确认通过
+    const pendingItems = await fetchAllPendingRecords();
+    if (pendingItems.length === 0) {
+      ElMessage.warning(t("redeemMonitor.noPendingRecords"));
+      return;
     }
-  )
-    .then(async () => {
-      // 获取所有待审核的记录
-      const pendingItems = exchangeList.value.filter(
-        (item: any) => item.redeemReview === 0
-      );
 
-      if (pendingItems.length === 0) {
-        ElMessage.warning(t("redeemMonitor.noPendingRecords"));
-        return;
-      }
-
-      try {
-        // 创建所有请求的Promise数组
-        const requests = pendingItems.map((item: any) => {
-          return updateRecord({
-            id: item.id,
-            redeemReview: 1,
-            redeemReviewUserId: dataSource?.id
-          });
-        });
-
-        // 使用 Promise.allSettled 等待所有请求完成（无论成功或失败）
-        const results = await Promise.allSettled(requests);
-
-        const succeeded = results.filter(r => r.status === "fulfilled").length;
-        const failed = results.filter(r => r.status === "rejected").length;
-
-        // 根据结果情况显示不同的消息
-        if (succeeded > 0 && failed === 0) {
-          // 全部成功
-          ElMessage.success(
-            t("redeemMonitor.batchPassSuccess", { count: succeeded })
-          );
-        } else if (succeeded > 0 && failed > 0) {
-          // 部分成功
-          ElMessage.warning(
-            t("redeemMonitor.batchPassPartial", { succeeded, failed })
-          );
-        } else if (succeeded === 0 && failed > 0) {
-          // 全部失败
-          ElMessage.error(t("redeemMonitor.batchPassFailed"));
+    try {
+      await ElMessageBox.confirm(
+        t("redeemMonitor.confirmBatchPassAll", {
+          count: pendingItems.length
+        }),
+        t("redeemMonitor.pass"),
+        {
+          confirmButtonText: t("redeemMonitor.confirm"),
+          cancelButtonText: t("redeemMonitor.cancel"),
+          type: "warning"
         }
+      );
+    } catch {
+      // 用户取消
+      return;
+    }
 
-        // 刷新列表
-        fetchRecordPage();
-      } catch (error) {
-        // 如果有请求失败，显示错误提示
-        ElMessage.error(t("redeemMonitor.batchPassFailed"));
-      }
-    })
-    .catch(() => {});
+    const { succeeded, failed } = await approveRecordsWithLimit(
+      pendingItems,
+      dataSource?.id
+    );
+
+    if (succeeded > 0 && failed === 0) {
+      ElMessage.success(
+        t("redeemMonitor.batchPassSuccess", { count: succeeded })
+      );
+    } else if (succeeded > 0 && failed > 0) {
+      ElMessage.warning(
+        t("redeemMonitor.batchPassPartial", { succeeded, failed })
+      );
+    } else if (failed > 0) {
+      ElMessage.error(t("redeemMonitor.batchPassFailed"));
+    }
+
+    // 刷新当前列表（页码越界时 fetchRecordPage 会自动回到最后一页）
+    fetchRecordPage();
+  } catch (error: any) {
+    ElMessage.error(error?.message || t("redeemMonitor.batchPassFailed"));
+  } finally {
+    batchPassing.value = false;
+  }
 };
 </script>
 
 <style scoped>
-
 @media screen and (width <= 768px) {
   .exchange-history-card {
     padding: 16px 12px 12px;

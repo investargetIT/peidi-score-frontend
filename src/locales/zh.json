@@ -275,12 +275,13 @@
     "exportSuccess": "导出成功",
     "exportFailed": "导出失败",
     "exportLoading": "导出中...",
-    "batchPass": "批量通过当前页申请",
+    "batchPass": "一键通过全部待审核",
     "confirmBatchPass": "是否确认批量通过当前页待审核的兑换记录？",
-    "batchPassSuccess": "批量通过成功",
+    "batchPassSuccess": "一键通过成功 {count} 条",
     "batchPassFailed": "批量通过失败",
-    "noPendingRecords": "当前页暂无待审核记录",
-    "batchPassPartial": "批量通过成功{count}条，失败{failed}条"
+    "noPendingRecords": "暂无待审核记录",
+    "batchPassPartial": "通过成功 {succeeded} 条，失败 {failed} 条",
+    "confirmBatchPassAll": "共 {count} 条待审核记录，确认一键全部通过吗？"
   },
   "redeemManage": {
     "tabTitle": "兑换管理",
