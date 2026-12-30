@@ -44,6 +44,10 @@
             <span class="vote-stat-value">{{ deptCount }}</span>
             <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
           </div>
+          <div class="vote-stat">
+            <span class="vote-stat-value">{{ myVotedPeopleCount }}</span>
+            <span class="vote-stat-label">{{ t("vote.statTagged") }}</span>
+          </div>
         </div>
       </section>
 
@@ -144,8 +148,13 @@
             >
               <header class="vote-board-head">
                 <span class="vote-board-title">{{ column.label }}</span>
-                <span class="vote-board-count">
-                  {{ t("vote.peopleCount", { count: column.count }) }}
+                <span class="vote-board-meta">
+                  <span class="vote-board-count">
+                    {{ t("vote.peopleCount", { count: column.count }) }}
+                  </span>
+                  <span class="vote-board-tagged">
+                    {{ t("vote.taggedCount", { count: column.taggedCount }) }}
+                  </span>
                 </span>
               </header>
 
@@ -773,6 +782,8 @@ const visibleColumns = computed(() => {
     key: string;
     label: string;
     count: number;
+    /** 该分栏内我已贴标签的人数 */
+    taggedCount: number;
     groups: DeptGroup[];
   }> = [];
   deptGroups.value.forEach(group => {
@@ -788,10 +799,19 @@ const visibleColumns = computed(() => {
     const topGroup = group.topGroup || OTHER_TOP_GROUP;
     let column = columns.find(item => item.key === topGroup);
     if (!column) {
-      column = { key: topGroup, label: topGroup, count: 0, groups: [] };
+      column = {
+        key: topGroup,
+        label: topGroup,
+        count: 0,
+        taggedCount: 0,
+        groups: []
+      };
       columns.push(column);
     }
     column.count += matchedPeople.length;
+    column.taggedCount += matchedPeople.filter(person =>
+      personHasMyVote(person.key)
+    ).length;
     if (matchedPeople.length > 0) {
       column.groups.push({ ...group, people: matchedPeople });
     }
@@ -869,7 +889,7 @@ onMounted(loadVoteData);
   }
 
   .vote-page .vote-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 8px;
     width: 100%;
   }
@@ -1095,7 +1115,7 @@ onMounted(loadVoteData);
   position: relative;
   z-index: 1;
   display: grid;
-  grid-template-columns: repeat(2, minmax(76px, 1fr));
+  grid-template-columns: repeat(3, minmax(76px, 1fr));
   gap: 10px;
 }
 
@@ -1340,14 +1360,30 @@ onMounted(loadVoteData);
   color: #1f2937;
 }
 
-.vote-board-count {
+.vote-board-meta {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  align-items: center;
+}
+
+.vote-board-count,
+.vote-board-tagged {
   padding: 2px 10px;
   font-size: 12px;
   line-height: 18px;
-  color: #6366f1;
   white-space: nowrap;
-  background: #eef2ff;
   border-radius: 999px;
+}
+
+.vote-board-count {
+  color: #6366f1;
+  background: #eef2ff;
+}
+
+.vote-board-tagged {
+  color: #db2777;
+  background: #fdf2f8;
 }
 
 .vote-board-col .vote-dept {
