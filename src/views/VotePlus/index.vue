@@ -1140,14 +1140,15 @@ onMounted(loadVoteData);
 }
 
 .pvote-topbar {
+  box-sizing: border-box;
   display: flex;
   flex-wrap: wrap;
   gap: 12px 16px;
   align-items: center;
   justify-content: space-between;
-  max-width: 1400px;
+  width: 100%;
   padding: 12px 20px;
-  margin: 0 auto 18px;
+  margin: 0 0 18px;
   background: rgb(255 255 255 / 88%);
   backdrop-filter: blur(10px);
   border: 1px solid #eef0f6;
@@ -1232,9 +1233,8 @@ onMounted(loadVoteData);
 }
 
 .pvote-main {
+  box-sizing: border-box;
   width: 100%;
-  max-width: 1400px;
-  margin: 0 auto;
 }
 
 .pvote-footer {
