@@ -123,6 +123,7 @@ import {
 import { getTeamBuildingExpenses } from "@/api/user.ts";
 import { getVoteCandidates } from "@/api/vote";
 import { getFundMonthsWithHireDate } from "@/utils/fund";
+import { canAccessVoteAdmin } from "@/utils/permissionSettings";
 import { storageLocal } from "@pureadmin/utils";
 import OperationHistory from "./OperationHistory.vue";
 import { isSiteHangzhou } from "@/router/index";
@@ -508,14 +509,16 @@ const getPreviewUrl = async (file, userId) => {
   }
 };
 
-// 获取当前用户是否具备 HR 投票后台权限（后端 voteHrAdmin 白名单，决定「投票管理」Tab 是否显示）
+// 是否具备 HR 投票后台权限：后端候选人接口的 hrAdmin 标识 或 前端「投票管理」白名单，决定「投票管理」Tab 是否显示
 const initVoteHrAdmin = async () => {
+  let backendHrAdmin = false;
   try {
     const res = await getVoteCandidates();
-    voteHrAdmin.value = res?.code === 200 && res?.data?.hrAdmin === true;
+    backendHrAdmin = res?.code === 200 && res?.data?.hrAdmin === true;
   } catch {
-    voteHrAdmin.value = false;
+    backendHrAdmin = false;
   }
+  voteHrAdmin.value = backendHrAdmin || canAccessVoteAdmin();
   if (voteHrAdmin.value) {
     // 初始化时权限尚未返回，地址栏/缓存里的 vote Tab 会被回退，这里恢复一次
     const wanted = resolveQueryTab(route.query.tab) || readStoredTab();

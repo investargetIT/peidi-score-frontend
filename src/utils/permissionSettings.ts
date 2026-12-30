@@ -21,7 +21,24 @@ export const REDEEM_USER_IDS = [
  */
 export const VOTE_USER_IDS = [
   "1926449443739600965", // 沈皓钰
-  "1901573877226057730" // 董思萍
+  "1901573877226057730", // 董思萍
+  "1869688287188811777", // 廖丽萍
+  "1846392647319093250", // 夏琰
+  "1926449443739601629", // 杨世豪
+  "1926449443739601215" // 陈聂晗
+];
+
+/**
+ * 「投票管理」白名单（前端兜底，userId = 登录后 `dataSource.id`，不是钉钉 userId）。
+ * 管理员仪表盘「投票管理」Tab 默认由后端候选人接口返回的 `hrAdmin` 标识控制，
+ * 这里列入的账号同样可以看到入口；但后端 /vote/admin/** 接口仍会按其 voteHrAdmin 白名单校验，
+ * 增删人员时需同步通知后端加上 / 去掉同一个 userId。
+ */
+export const VOTE_ADMIN_USER_IDS = [
+  "1869688287188811777", // 廖丽萍
+  "1846392647319093250", // 夏琰
+  "1926449443739601629", // 杨世豪
+  "1926449443739601215" // 陈聂晗
 ];
 
 /**
@@ -32,7 +49,9 @@ export const permissionSettings = {
   // 积分兑换
   redeem: REDEEM_USER_IDS,
   // 投票
-  vote: VOTE_USER_IDS
+  vote: VOTE_USER_IDS,
+  // 投票管理（HR 后台）
+  voteAdmin: VOTE_ADMIN_USER_IDS
 };
 
 /**
@@ -80,7 +99,15 @@ export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
 
 /**
  * 侧边栏「投票」是否可见 / 可访问。
- * 目前仅白名单内人员（沈皓钰、董思萍）可见；路由、菜单、守卫会自动跟随。
+ * 目前仅白名单内人员可见；路由、菜单、守卫会自动跟随。
  * 后续向全员开放时，改成 `true`（或按需扩展到白名单）即可。
  */
 export const canAccessVote = (): boolean => hasModulePermission("vote");
+
+/**
+ * 管理员仪表盘「投票管理」是否可见（前端白名单兜底）。
+ * 与后端候选人接口返回的 `hrAdmin` 任一为真即展示 Tab；
+ * 实际数据接口仍需后端 voteHrAdmin 白名单放行。
+ */
+export const canAccessVoteAdmin = (): boolean =>
+  hasModulePermission("voteAdmin");
