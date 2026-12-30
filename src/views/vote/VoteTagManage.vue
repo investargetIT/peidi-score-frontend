@@ -8,19 +8,30 @@
           </span>
           <span>{{ t("voteAdmin.title") }}</span>
         </div>
-        <div class="vote-admin-stats">
-          <div class="vote-admin-stat">
-            <span class="vote-admin-stat-num">{{ summary.targetCount }}</span>
-            <span class="vote-admin-stat-label">
-              {{ t("voteAdmin.summaryTargets") }}
-            </span>
+        <div class="vote-admin-actions">
+          <div class="vote-admin-stats">
+            <div class="vote-admin-stat">
+              <span class="vote-admin-stat-num">{{ summary.targetCount }}</span>
+              <span class="vote-admin-stat-label">
+                {{ t("voteAdmin.summaryTargets") }}
+              </span>
+            </div>
+            <div class="vote-admin-stat">
+              <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
+              <span class="vote-admin-stat-label">
+                {{ t("voteAdmin.summaryVotes") }}
+              </span>
+            </div>
           </div>
-          <div class="vote-admin-stat">
-            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
-            <span class="vote-admin-stat-label">
-              {{ t("voteAdmin.summaryVotes") }}
-            </span>
-          </div>
+          <el-button
+            type="primary"
+            round
+            :icon="Download"
+            :loading="exporting"
+            @click="handleExport"
+          >
+            {{ t("voteAdmin.export") }}
+          </el-button>
         </div>
       </div>
 
@@ -92,7 +103,9 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";
+import { DataAnalysis, Download, InfoFilled } from "@element-plus/icons-vue";
+import dayjs from "dayjs";
+import ExcelJS from "exceljs";
 import { getVoteAdminTagPage, type VoteAdminTagRecord } from "@/api/vote";
 
 const { t } = useI18n();
@@ -125,6 +138,7 @@ interface TargetRow {
 }
 
 const loading = ref(false);
+const exporting = ref(false);
 const rows = ref<TargetRow[]>([]);
 
 const tagLabelByCode = (code?: string) => {
@@ -253,6 +267,92 @@ const fetchAll = async () => {
   }
 };
 
+const fs = require("fs");
+const path = require("path");
+const p = "src/views/vote/VoteTagManage.vue";
+let s = fs.readFileSync(p, "utf8");
+const must = t => {
+  if (!s.includes(t)) {
+    console.log("NOT FOUND:", t.slice(0, 80));
+    process.exit(1);
+  }
+};
+
+// 1) imports
+must(`import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";`);
+s = s.replace(
+  `import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";`,
+  `import { DataAnalysis, Download, InfoFilled } from "@element-plus/icons-vue";\nimport dayjs from "dayjs";\nimport ExcelJS from "exceljs";`
+);
+
+// 2) exporting 状态
+must(`const loading = ref(false);\nconst rows = ref<TargetRow[]>([]);`);
+s = s.replace(
+  `const loading = ref(false);\nconst rows = ref<TargetRow[]>([]);`,
+  `const loading = ref(false);\nconst exporting = ref(false);\nconst rows = ref<TargetRow[]>([]);`
+);
+
+// 3) 模板：统计 + 导出按钮
+must(`        <div class="vote-admin-stats">`);
+s = s.replace(
+  `        <div class="vote-admin-stats">`,
+  `        <div class="vote-admin-actions">\n        <div class="vote-admin-stats">`
+);
+
+must(`          <div class="vote-admin-stat">
+            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
+            <span class="vote-admin-stat-label">
+              {{ t("voteAdmin.summaryVotes") }}
+            </span>
+          </div>
+        </div>
+      </div>`);
+s = s.replace(
+  `          <div class="vote-admin-stat">
+            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
+            <span class="vote-admin-stat-label">
+              {{ t("voteAdmin.summaryVotes") }}
+            </span>
+          </div>
+        </div>
+      </div>`,
+  `          <div class="vote-admin-stat">
+            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
+            <span class="vote-admin-stat-label">
+              {{ t("voteAdmin.summaryVotes") }}
+            </span>
+          </div>
+          </div>
+          <el-button
+            type="primary"
+            round
+            :icon="Download"
+            :loading="exporting"
+            @click="handleExport"
+          >
+            {{ t("voteAdmin.export") }}
+          </el-button>
+        </div>
+      </div>`
+);
+
+// 4) 样式：操作区容器
+must(`.vote-admin-stats {\n  display: inline-flex;`);
+s = s.replace(
+  `.vote-admin-stats {\n  display: inline-flex;`,
+  `.vote-admin-actions {\n  display: inline-flex;\n  flex-wrap: wrap;\n  gap: 10px;\n  align-items: center;\n}\n\n.vote-admin-stats {\n  display: inline-flex;`
+);
+
+// 5) 导出逻辑：插入到移动端检测之前
+const snippet = fs.readFileSync(process.argv[1], "utf8");
+must(`// 移动端检测：仅用于样式，不改变列表逻辑`);
+s = s.replace(
+  `// 移动端检测：仅用于样式，不改变列表逻辑`,
+  snippet + `// 移动端检测：仅用于样式，不改变列表逻辑`
+);
+
+fs.writeFileSync(p, s);
+console.log("export restored");
 // 移动端检测：仅用于样式，不改变列表逻辑
 const isMobile = ref(false);
 let mobileMediaQuery: MediaQueryList | null = null;
@@ -309,6 +409,13 @@ onBeforeUnmount(() => {
   background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
   border-radius: 10px;
   box-shadow: 0 6px 14px rgb(99 102 241 / 30%);
+}
+
+.vote-admin-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
 .vote-admin-stats {
