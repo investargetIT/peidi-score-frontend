@@ -327,21 +327,37 @@ const buildExportWorkbook = (list: TargetRow[]) => {
   workbook.creator = "Peidi Score System";
   workbook.created = new Date();
 
+  // 列：被投人 / 投票人 / 4 个标签列（阳光、保鲜、担当、靠谱），选中标签的单元格打 ✓
   const sheet = workbook.addWorksheet(t("voteAdmin.sheetDetail"));
   sheet.columns = [
     { header: t("voteAdmin.target"), key: "targetName", width: 18 },
     { header: t("voteAdmin.voter"), key: "voterName", width: 18 },
-    { header: t("voteAdmin.tag"), key: "tagText", width: 36 }
+    ...TAG_ORDER.map(code => ({
+      header: tagLabelByCode(code),
+      key: `tag_${code}`,
+      width: 12
+    }))
   ];
 
+  // 写入数据并记录同一被投人的行区间（导出时合并被投人列）
+  const mergeRanges: Array<{ startRow: number; endRow: number }> = [];
+  let nextRow = 2; // 第 1 行为表头
   list.forEach(row => {
+    if (!row.voters.length) return;
+    const startRow = nextRow;
     row.voters.forEach(voter => {
-      sheet.addRow({
+      const rowData: Record<string, any> = {
         targetName: safeCell(row.targetName || "-"),
-        voterName: safeCell(voter.voterName || "-"),
-        tagText: safeCell(voter.tags.map(tagLabelByCode).join("、"))
+        voterName: safeCell(voter.voterName || "-")
+      };
+      TAG_ORDER.forEach(code => {
+        rowData[`tag_${code}`] = voter.tags.includes(code) ? "✓" : "";
       });
+      sheet.addRow(rowData);
+      nextRow += 1;
     });
+    const endRow = nextRow - 1;
+    if (endRow > startRow) mergeRanges.push({ startRow, endRow });
   });
 
   // 表头样式
@@ -355,11 +371,27 @@ const buildExportWorkbook = (list: TargetRow[]) => {
   headerRow.alignment = { vertical: "middle", horizontal: "center" };
   headerRow.height = 24;
 
+  // 数据行样式：前两列左对齐，标签列居中；纵向居中
+  const totalColumns = 2 + TAG_ORDER.length;
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
-    row.alignment = { vertical: "middle", horizontal: "left" };
     row.font = { size: 11 };
     row.height = 20;
+    for (let col = 1; col <= totalColumns; col++) {
+      row.getCell(col).alignment = {
+        vertical: "middle",
+        horizontal: col <= 2 ? "left" : "center"
+      };
+    }
+  });
+
+  // 合并同一被投人的行（第一列），并让被投人纵向居中
+  mergeRanges.forEach(({ startRow, endRow }) => {
+    sheet.mergeCells(startRow, 1, endRow, 1);
+    sheet.getCell(startRow, 1).alignment = {
+      vertical: "middle",
+      horizontal: "left"
+    };
   });
 
   // 自适应列宽（上限 50）
