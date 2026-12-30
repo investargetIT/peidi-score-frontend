@@ -383,7 +383,7 @@ const OTHER_TOP_GROUP = "其他";
 const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
 const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎", "袁櫟"];
 /** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
-const HIDDEN_EMPLOYEE_NAMES = ["外包设计"];
+const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞"];
 
 /** 姓名归一化：去掉空白与零宽字符，避免接口姓名带不可见字符导致匹配失败 */
 const normalizeEmployeeName = (name?: string) =>
@@ -692,7 +692,14 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
   candidates.forEach((emp: any, index: number) => {
     const name = emp?.fullName || emp?.name || "";
     // 按姓名排除的账号（如「外包设计」）不展示
-    if (HIDDEN_EMPLOYEE_NAMES.includes(name.trim())) return;
+    if (
+      HIDDEN_EMPLOYEE_NAMES.some(
+        keyword =>
+          normalizeEmployeeName(keyword) === normalizeEmployeeName(name)
+      )
+    ) {
+      return;
+    }
     const rawDeptId =
       emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
         ? String(emp.deptId)
