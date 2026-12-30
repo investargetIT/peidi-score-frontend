@@ -419,6 +419,8 @@
     "empty": "暂无贴标签数据",
     "loadFailed": "获取投票数据失败",
     "firstTime": "首次贴标签时间",
-    "updatedAt": "更新时间"
+    "updatedAt": "更新时间",
+    "searchPlaceholder": "搜索被贴人 / 贴标签人（支持拼音）",
+    "noMatch": "没有匹配的记录"
   }
 }

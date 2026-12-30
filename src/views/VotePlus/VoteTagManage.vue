@@ -40,16 +40,31 @@
         <span>{{ t("voteAdmin.titleTip") }}</span>
       </div>
 
+      <div class="vote-admin-toolbar">
+        <el-input
+          v-model="keyword"
+          class="vote-admin-search"
+          clearable
+          :prefix-icon="Search"
+          :placeholder="t('voteAdmin.searchPlaceholder')"
+        />
+      </div>
+
       <div class="vote-admin-table-wrap">
         <el-table
           v-loading="loading"
-          :data="rows"
+          :data="visibleRows"
           class="vote-admin-table"
           header-row-class-name="exchange-header"
           style="width: 100%"
         >
           <template #empty>
-            <el-empty :image-size="64" :description="t('voteAdmin.empty')" />
+            <el-empty
+              :image-size="64"
+              :description="
+                keyword.trim() ? t('voteAdmin.noMatch') : t('voteAdmin.empty')
+              "
+            />
           </template>
           <el-table-column :label="t('voteAdmin.target')" min-width="160">
             <template #default="scope">
@@ -103,7 +118,13 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import { DataAnalysis, Download, InfoFilled } from "@element-plus/icons-vue";
+import {
+  DataAnalysis,
+  Download,
+  InfoFilled,
+  Search
+} from "@element-plus/icons-vue";
+import { match } from "pinyin-pro";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
 import { getVoteAdminTagPage, type VoteAdminTagRecord } from "@/api/vote";
@@ -140,6 +161,8 @@ interface TargetRow {
 const loading = ref(false);
 const exporting = ref(false);
 const rows = ref<TargetRow[]>([]);
+// 搜索关键字（匹配被贴人 / 贴标签人，支持拼音与首字母）
+const keyword = ref("");
 
 const tagLabelByCode = (code?: string) => {
   const value = String(code || "");
@@ -253,6 +276,30 @@ const buildRows = (list: VoteAdminTagRecord[]): TargetRow[] => {
         a.targetKey.localeCompare(b.targetKey)
     );
 };
+
+/** 姓名匹配：中文包含、拼音全拼、拼音首字母 */
+const matchName = (name: string, term: string) => {
+  if (!name || !term) return false;
+  const text = name.toLowerCase();
+  if (text.includes(term)) return true;
+  const result = match(text, term);
+  return !!(result && result.length);
+};
+
+/** 搜索过滤后的表格数据：命中被贴人时保留其全部贴标签人，否则按贴标签人过滤 */
+const visibleRows = computed(() => {
+  const term = keyword.value.trim().toLowerCase();
+  if (!term) return rows.value;
+  return rows.value
+    .map(row => {
+      const targetMatched = matchName(row.targetName, term);
+      const voters = targetMatched
+        ? row.voters
+        : row.voters.filter(voter => matchName(voter.voterName, term));
+      return { ...row, voters };
+    })
+    .filter(row => row.voters.length > 0);
+});
 
 const fetchAll = async () => {
   loading.value = true;
@@ -472,6 +519,36 @@ onBeforeUnmount(() => {
   color: #6366f1;
 }
 
+.vote-admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.vote-admin-search {
+  width: 320px;
+}
+
+.vote-admin-search :deep(.el-input__wrapper) {
+  background: #f7f8fc;
+  border-radius: 12px;
+  box-shadow: none;
+  transition:
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.vote-admin-search :deep(.el-input__wrapper:hover) {
+  box-shadow: 0 0 0 1px #c7d2fe inset;
+}
+
+.vote-admin-search :deep(.el-input__wrapper.is-focus) {
+  background: #fff;
+  box-shadow: 0 0 0 1.5px #a5b4fc inset;
+}
+
 .vote-admin-table-wrap {
   overflow: hidden;
   border: 1px solid #eef0f6;
@@ -612,6 +689,10 @@ onBeforeUnmount(() => {
     padding: 10px 12px;
     margin-bottom: 12px;
     font-size: 12px;
+  }
+
+  .vote-admin-search {
+    width: 100%;
   }
 
   .vote-admin-table {

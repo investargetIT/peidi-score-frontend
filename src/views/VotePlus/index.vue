@@ -372,8 +372,27 @@ const handleExit = async () => {
 };
 
 /** 投票栏目视图：vote=员工贴标签，admin=投票管理（仅管理员可见） */
-const activeView = ref<"vote" | "admin">("vote");
+/** 投票 / 投票管理 视图切换持久化（刷新后保持当前视图，不回落到投票界面） */
+const VOTE_VIEW_STORAGE_KEY = "voteActiveView";
+const readStoredView = (): "vote" | "admin" => {
+  try {
+    return sessionStorage.getItem(VOTE_VIEW_STORAGE_KEY) === "admin"
+      ? "admin"
+      : "vote";
+  } catch {
+    return "vote";
+  }
+};
+const activeView = ref<"vote" | "admin">(readStoredView());
 const isVoteAdmin = ref(canAccessVoteAdmin());
+
+watch(activeView, view => {
+  try {
+    sessionStorage.setItem(VOTE_VIEW_STORAGE_KEY, view);
+  } catch {
+    // 忽略存储失败（隐私模式等）
+  }
+});
 
 /** 服务端部门分组兜底 id（未匹配到部门） */
 const UNASSIGNED_DEPT_ID = "UNASSIGNED";
@@ -695,6 +714,10 @@ const applyCandidatesData = (
   canVote.value = data?.canVote !== false;
   // 后端 hrAdmin 白名单同样可进入「投票管理」
   if (data?.hrAdmin === true) isVoteAdmin.value = true;
+  // 非管理员不允许停留在「投票管理」视图（如刷新恢复了旧视图）
+  if (!isVoteAdmin.value && activeView.value === "admin") {
+    activeView.value = "vote";
+  }
 
   if (Array.isArray(data?.tags) && data.tags.length) {
     voteTags.value = data.tags.map((tag: any) => ({
@@ -865,6 +888,9 @@ const loadVoteData = async () => {
     applyMineRecords(mineRes.data);
   } catch (error) {
     console.error("获取投票数据失败:", error);
+    if (!isVoteAdmin.value && activeView.value === "admin") {
+      activeView.value = "vote";
+    }
     loadError.value = true;
     people.value = [];
     departments.value = [];

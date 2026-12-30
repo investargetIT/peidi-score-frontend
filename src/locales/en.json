@@ -419,6 +419,8 @@
     "empty": "No tag records",
     "loadFailed": "Failed to load vote data",
     "firstTime": "First Tagged At",
-    "updatedAt": "Updated At"
+    "updatedAt": "Updated At",
+    "searchPlaceholder": "Search tagged person / voter (pinyin supported)",
+    "noMatch": "No matching records"
   }
 }
