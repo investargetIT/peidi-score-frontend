@@ -402,6 +402,7 @@
     "sheetSummary": "员工汇总",
     "totalCount": "总次数",
     "voter": "贴标签人",
+    "voterTag": "贴标签人 / 标签",
     "voterPlaceholder": "请输入贴标签人姓名",
     "voterDept": "贴标签人部门",
     "target": "被贴人",

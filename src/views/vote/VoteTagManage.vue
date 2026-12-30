@@ -52,41 +52,32 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column :label="t('voteAdmin.voter')" min-width="190">
+          <el-table-column :label="t('voteAdmin.voterTag')" min-width="380">
             <template #default="scope">
               <div class="vote-agg-lines">
                 <div
                   v-for="voter in scope.row.voters"
                   :key="voter.voterKey"
                   class="vote-agg-line"
-                  :title="voter.voterName"
                 >
-                  <i class="vote-voter-dot"></i>
-                  <span class="vote-voter-name">
-                    {{ voter.voterName || "-" }}
+                  <span class="vote-voter-item">
+                    <i class="vote-voter-dot"></i>
+                    <span class="vote-voter-name" :title="voter.voterName">
+                      {{ voter.voterName || "-" }}
+                    </span>
                   </span>
-                </div>
-              </div>
-            </template>
-          </el-table-column>
-          <el-table-column :label="t('voteAdmin.tag')" min-width="240">
-            <template #default="scope">
-              <div class="vote-agg-lines">
-                <div
-                  v-for="voter in scope.row.voters"
-                  :key="voter.voterKey"
-                  class="vote-agg-line"
-                >
-                  <el-tag
-                    v-for="code in voter.tags"
-                    :key="code"
-                    :type="tagTypeOf(code)"
-                    size="small"
-                    round
-                    effect="light"
-                  >
-                    {{ tagLabelByCode(code) }}
-                  </el-tag>
+                  <span class="vote-voter-tags">
+                    <el-tag
+                      v-for="code in voter.tags"
+                      :key="code"
+                      :type="tagTypeOf(code)"
+                      size="small"
+                      round
+                      effect="light"
+                    >
+                      {{ tagLabelByCode(code) }}
+                    </el-tag>
+                  </span>
                 </div>
               </div>
             </template>
@@ -434,10 +425,27 @@ onBeforeUnmount(() => {
 
 .vote-agg-line {
   display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-height: 28px;
+  padding: 2px 0;
+}
+
+.vote-voter-item {
+  display: inline-flex;
+  flex: none;
   gap: 6px;
   align-items: center;
-  height: 28px;
-  overflow: hidden;
+  max-width: 180px;
+}
+
+.vote-voter-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
 }
 
 .vote-voter-dot {
