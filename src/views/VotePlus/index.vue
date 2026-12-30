@@ -383,6 +383,31 @@ const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
 const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎"];
 /** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
 const HIDDEN_EMPLOYEE_NAMES = ["外包设计"];
+
+/** 姓名归一化：去掉空白与零宽字符，避免接口姓名带不可见字符导致匹配失败 */
+const normalizeEmployeeName = (name?: string) =>
+  String(name || "")
+    .split("")
+    .filter(char => {
+      const code = char.charCodeAt(0);
+      return (
+        !/\s/.test(char) &&
+        !(code >= 0x200b && code <= 0x200f) &&
+        code !== 0xfeff
+      );
+    })
+    .join("")
+    .trim();
+
+/** 隐藏部门中需要保留展示的员工（支持空白/零宽差异与包含匹配） */
+const isKeptHiddenEmployee = (name?: string) => {
+  const target = normalizeEmployeeName(name);
+  if (!target) return false;
+  return KEEP_NAMES_IN_HIDDEN_DEPT.some(keyword => {
+    const key = normalizeEmployeeName(keyword);
+    return !!key && (target === key || target.includes(key));
+  });
+};
 const OTHER_MEMBERS_KEY_PREFIX = "__other__:";
 
 type VoteTagType = "primary" | "success" | "warning" | "danger" | "info";
@@ -680,7 +705,7 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
     let deptId = rawDeptId || UNASSIGNED_DEPT_ID;
     let deptName = info.name;
     if (info.hidden) {
-      if (!KEEP_NAMES_IN_HIDDEN_DEPT.includes(name.trim())) return;
+      if (!isKeptHiddenEmployee(name)) return;
       deptId = `${OTHER_MEMBERS_KEY_PREFIX}${info.topGroup}`;
       deptName = t("vote.otherMembers");
       otherMembersTopGroup.set(deptId, info.topGroup);
@@ -726,6 +751,7 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
     if (deptEntries.some(item => item.deptId === person.deptId)) return;
     const count = countMap.get(person.deptId) || 0;
     if (!count) return;
+    const isOtherMembers = otherMembersTopGroup.has(person.deptId);
     const topGroup =
       otherMembersTopGroup.get(person.deptId) ||
       resolveDeptInfo(person.deptId, person.deptName).topGroup;
@@ -734,7 +760,8 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
       deptName: person.deptName || t("vote.unassignedDept"),
       count,
       topGroup,
-      order: Number.MAX_SAFE_INTEGER
+      // 「其他成员」（隐藏部门中保留的员工）固定排在该分栏最前面，方便看到
+      order: isOtherMembers ? -1 : Number.MAX_SAFE_INTEGER
     });
   });
   deptEntries.sort(
