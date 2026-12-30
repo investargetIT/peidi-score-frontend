@@ -267,92 +267,98 @@ const fetchAll = async () => {
   }
 };
 
-const fs = require("fs");
-const path = require("path");
-const p = "src/views/vote/VoteTagManage.vue";
-let s = fs.readFileSync(p, "utf8");
-const must = t => {
-  if (!s.includes(t)) {
-    console.log("NOT FOUND:", t.slice(0, 80));
-    process.exit(1);
+/** 导出防 Excel 公式注入：以 = + - @ 等开头的文本前置单引号 */
+const safeCell = (value?: unknown) => {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+};
+
+/** 组装导出数据：与页面表格一致（被贴人 / 贴标签人 / 标签） */
+const buildExportWorkbook = (list: TargetRow[]) => {
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = "Peidi Score System";
+  workbook.created = new Date();
+
+  const sheet = workbook.addWorksheet(t("voteAdmin.sheetDetail"));
+  sheet.columns = [
+    { header: t("voteAdmin.target"), key: "targetName", width: 18 },
+    { header: t("voteAdmin.voter"), key: "voterName", width: 18 },
+    { header: t("voteAdmin.tag"), key: "tagText", width: 36 }
+  ];
+
+  list.forEach(row => {
+    row.voters.forEach(voter => {
+      sheet.addRow({
+        targetName: safeCell(row.targetName || "-"),
+        voterName: safeCell(voter.voterName || "-"),
+        tagText: safeCell(voter.tags.map(tagLabelByCode).join("、"))
+      });
+    });
+  });
+
+  // 表头样式
+  const headerRow = sheet.getRow(1);
+  headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
+  headerRow.fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FF2563EB" }
+  };
+  headerRow.alignment = { vertical: "middle", horizontal: "center" };
+  headerRow.height = 24;
+
+  sheet.eachRow((row, rowNumber) => {
+    if (rowNumber === 1) return;
+    row.alignment = { vertical: "middle", horizontal: "left" };
+    row.font = { size: 11 };
+    row.height = 20;
+  });
+
+  // 自适应列宽（上限 50）
+  sheet.columns?.forEach(column => {
+    let maxLength = 0;
+    column.eachCell?.({ includeEmpty: true }, cell => {
+      const length = cell.value ? String(cell.value).length : 0;
+      if (length > maxLength) maxLength = length;
+    });
+    const current = column.width || 10;
+    column.width = Math.min(Math.max(maxLength + 2, current), 50);
+  });
+
+  return workbook;
+};
+
+const handleExport = async () => {
+  if (exporting.value) return;
+  if (!rows.value.length) {
+    ElMessage.warning(t("voteAdmin.exportEmpty"));
+    return;
+  }
+  exporting.value = true;
+  try {
+    const workbook = buildExportWorkbook(rows.value);
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${t("voteAdmin.exportFileName")}_${dayjs().format(
+      "YYYYMMDD"
+    )}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    ElMessage.success(t("voteAdmin.exportSuccess"));
+  } catch (error: any) {
+    ElMessage.error(error?.message || t("voteAdmin.exportFailed"));
+  } finally {
+    exporting.value = false;
   }
 };
 
-// 1) imports
-must(`import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";`);
-s = s.replace(
-  `import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";`,
-  `import { DataAnalysis, Download, InfoFilled } from "@element-plus/icons-vue";\nimport dayjs from "dayjs";\nimport ExcelJS from "exceljs";`
-);
-
-// 2) exporting 状态
-must(`const loading = ref(false);\nconst rows = ref<TargetRow[]>([]);`);
-s = s.replace(
-  `const loading = ref(false);\nconst rows = ref<TargetRow[]>([]);`,
-  `const loading = ref(false);\nconst exporting = ref(false);\nconst rows = ref<TargetRow[]>([]);`
-);
-
-// 3) 模板：统计 + 导出按钮
-must(`        <div class="vote-admin-stats">`);
-s = s.replace(
-  `        <div class="vote-admin-stats">`,
-  `        <div class="vote-admin-actions">\n        <div class="vote-admin-stats">`
-);
-
-must(`          <div class="vote-admin-stat">
-            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
-            <span class="vote-admin-stat-label">
-              {{ t("voteAdmin.summaryVotes") }}
-            </span>
-          </div>
-        </div>
-      </div>`);
-s = s.replace(
-  `          <div class="vote-admin-stat">
-            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
-            <span class="vote-admin-stat-label">
-              {{ t("voteAdmin.summaryVotes") }}
-            </span>
-          </div>
-        </div>
-      </div>`,
-  `          <div class="vote-admin-stat">
-            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
-            <span class="vote-admin-stat-label">
-              {{ t("voteAdmin.summaryVotes") }}
-            </span>
-          </div>
-          </div>
-          <el-button
-            type="primary"
-            round
-            :icon="Download"
-            :loading="exporting"
-            @click="handleExport"
-          >
-            {{ t("voteAdmin.export") }}
-          </el-button>
-        </div>
-      </div>`
-);
-
-// 4) 样式：操作区容器
-must(`.vote-admin-stats {\n  display: inline-flex;`);
-s = s.replace(
-  `.vote-admin-stats {\n  display: inline-flex;`,
-  `.vote-admin-actions {\n  display: inline-flex;\n  flex-wrap: wrap;\n  gap: 10px;\n  align-items: center;\n}\n\n.vote-admin-stats {\n  display: inline-flex;`
-);
-
-// 5) 导出逻辑：插入到移动端检测之前
-const snippet = fs.readFileSync(process.argv[1], "utf8");
-must(`// 移动端检测：仅用于样式，不改变列表逻辑`);
-s = s.replace(
-  `// 移动端检测：仅用于样式，不改变列表逻辑`,
-  snippet + `// 移动端检测：仅用于样式，不改变列表逻辑`
-);
-
-fs.writeFileSync(p, s);
-console.log("export restored");
 // 移动端检测：仅用于样式，不改变列表逻辑
 const isMobile = ref(false);
 let mobileMediaQuery: MediaQueryList | null = null;
