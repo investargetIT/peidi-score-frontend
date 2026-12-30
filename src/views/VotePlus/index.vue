@@ -378,10 +378,10 @@ const OTHER_TOP_GROUP = "其他";
  * 部门展示规则（前端过滤）：
  * - 部门路径命中 HIDDEN_DEPT_KEYWORDS 的部门（如「仓储」「乐佩」及其下属组）只保留
  *   KEEP_NAMES_IN_HIDDEN_DEPT 里的员工，其余员工不展示；部门分组仍保留（不会丢掉他们所属部门）。
- * - 接口返回的姓名可能存在繁简体差异（如 袁栎 / 袁櫟），两种写法都列入。
+ * - 接口返回的姓名若为生僻/异体字，按实际写法列入保留名单。
  */
 const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
-const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎", "袁櫟"];
+const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁瓅"];
 /** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
 const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞"];
 
