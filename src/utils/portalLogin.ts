@@ -118,7 +118,14 @@ async function bootstrapUserSession(
 
 /** 登录成功后跳转：优先回跳未登录时记录的地址 */
 export function navigateAfterLogin(): void {
-  const unLoginUrl = localStorage.getItem(UNLOGIN_URL_KEY);
+  // 读取后立即清除，避免旧的回跳地址残留在后续登录时把用户带偏（如 ESG / 投票独立项目）
+  let unLoginUrl: string | null = null;
+  try {
+    unLoginUrl = localStorage.getItem(UNLOGIN_URL_KEY);
+    localStorage.removeItem(UNLOGIN_URL_KEY);
+  } catch {
+    unLoginUrl = null;
+  }
   initRouter().then(() => {
     if (unLoginUrl) {
       router.push(unLoginUrl).then(() => {

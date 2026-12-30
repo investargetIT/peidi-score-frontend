@@ -28,6 +28,7 @@ import { useRoute } from "vue-router";
 import { getUserDataSourceApi, getUserCheck } from "@/api/user";
 import { updateUserInfo, getEnumTypeList, getUserInfoData } from "@/api/pmApi";
 import { storageLocal } from "@pureadmin/utils";
+import { UNLOGIN_URL_KEY } from "@/utils/portalLogin";
 const route = useRoute();
 
 const DINGTALK_CORP_ID = "dingfc722e531a4125b735c2f4657eb6378f";
@@ -202,7 +203,18 @@ const onLogin = async (
                       });
                     } else {
                       return initRouter().then(() => {
-                        router.push(getTopMenu(true).path).then(() => {
+                        // 钉钉免登：优先回跳未登录前想访问的页面（如直接打开的投票独立项目 /pvote/index）
+                        let unLoginUrl: string | null = null;
+                        try {
+                          unLoginUrl = localStorage.getItem(UNLOGIN_URL_KEY);
+                          if (unLoginUrl) {
+                            localStorage.removeItem(UNLOGIN_URL_KEY);
+                          }
+                        } catch {
+                          unLoginUrl = null;
+                        }
+                        const targetPath = unLoginUrl || getTopMenu(true).path;
+                        router.push(targetPath).then(() => {
                           message("登录成功", { type: "success" });
                         });
                       });
