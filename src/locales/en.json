@@ -131,7 +131,6 @@
     "onlyInteger": "Please enter an integer",
     "onlyLessThan10": "Please enter a number less than or equal to 10",
     "task": "Tasks",
-    "vote": "Vote Management",
     "remark": "Remark",
     "operationHistory": "Operation History",
     "operationHistoryTip": "This lists every point adjustment (add/deduct) made by the account you're signed in with - when it happened, which employee was affected, the change type, and the reason, so you can trace back all admin operations.",

@@ -36,7 +36,7 @@ export const VOTE_USER_IDS = [
 
 /**
  * 「投票管理」白名单（前端兜底，userId = 登录后 `dataSource.id`，不是钉钉 userId）。
- * 管理员仪表盘「投票管理」Tab 默认由后端候选人接口返回的 `hrAdmin` 标识控制，
+ * 投票栏目内的「投票管理」视图默认由后端候选人接口返回的 `hrAdmin` 标识控制，
  * 这里列入的账号同样可以看到入口；但后端 /vote/admin/** 接口仍会按其 voteHrAdmin 白名单校验，
  * 增删人员时需同步通知后端加上 / 去掉同一个 userId。
  */
@@ -117,8 +117,8 @@ export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
 export const canAccessVote = (): boolean => hasModulePermission("vote");
 
 /**
- * 管理员仪表盘「投票管理」是否可见（前端白名单兜底）。
- * 与后端候选人接口返回的 `hrAdmin` 任一为真即展示 Tab；
+ * 投票栏目「投票管理」是否可见（前端白名单兜底）。
+ * 与后端候选人接口返回的 `hrAdmin` 任一为真即展示入口；
  * 实际数据接口仍需后端 voteHrAdmin 白名单放行。
  */
 export const canAccessVoteAdmin = (): boolean =>

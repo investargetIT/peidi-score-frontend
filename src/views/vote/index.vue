@@ -1,191 +1,233 @@
 <template>
   <div class="vote-page">
-    <!-- 顶部渐变头图 -->
-    <section class="vote-hero">
-      <div class="vote-hero-main">
-        <h1 class="vote-hero-title">
-          <span class="vote-hero-icon">
-            <el-icon><Medal /></el-icon>
-          </span>
-          <span>{{ t("vote.title") }}</span>
-        </h1>
-        <p class="vote-hero-desc">{{ t("vote.subBarTip") }}</p>
-      </div>
+    <!-- 管理员（后端 hrAdmin 或前端投票管理白名单）可在投票栏目内切换「投票 / 投票管理」 -->
+    <div v-if="isVoteAdmin" class="vote-view-tabs">
+      <button
+        type="button"
+        class="vote-view-tab"
+        :class="{ 'is-active': activeView === 'vote' }"
+        @click="activeView = 'vote'"
+      >
+        <el-icon><Medal /></el-icon>
+        <span>{{ t("vote.title") }}</span>
+      </button>
+      <button
+        type="button"
+        class="vote-view-tab"
+        :class="{ 'is-active': activeView === 'admin' }"
+        @click="activeView = 'admin'"
+      >
+        <el-icon><DataAnalysis /></el-icon>
+        <span>{{ t("voteAdmin.title") }}</span>
+      </button>
+    </div>
 
-      <div class="vote-stats">
-        <div class="vote-stat">
-          <span class="vote-stat-value">{{ candidateCount }}</span>
-          <span class="vote-stat-label">{{ t("vote.statPeople") }}</span>
+    <template v-if="activeView === 'vote'">
+      <!-- 顶部渐变头图 -->
+      <section class="vote-hero">
+        <div class="vote-hero-main">
+          <h1 class="vote-hero-title">
+            <span class="vote-hero-icon">
+              <el-icon><Medal /></el-icon>
+            </span>
+            <span>{{ t("vote.title") }}</span>
+          </h1>
+          <p class="vote-hero-desc">{{ t("vote.subBarTip") }}</p>
         </div>
-        <div class="vote-stat">
-          <span class="vote-stat-value">{{ deptCount }}</span>
-          <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
-        </div>
-      </div>
-    </section>
 
-    <div class="vote-panel">
-      <div class="vote-toolbar">
-        <el-input
-          v-model="keyword"
-          class="vote-search"
-          clearable
-          :prefix-icon="Search"
-          :placeholder="t('vote.searchPlaceholder')"
-        />
-        <div
-          class="vote-dept-filter"
-          :class="{ 'is-filtered': activeDept !== 'all' }"
-        >
-          <span class="vote-dept-filter-label">
-            <el-icon><OfficeBuilding /></el-icon>
-            <span>{{ t("vote.deptLabel") }}</span>
-          </span>
-          <el-select
-            v-model="activeDept"
-            class="vote-dept-select"
-            popper-class="vote-dept-popper"
+        <div class="vote-stats">
+          <div class="vote-stat">
+            <span class="vote-stat-value">{{ candidateCount }}</span>
+            <span class="vote-stat-label">{{ t("vote.statPeople") }}</span>
+          </div>
+          <div class="vote-stat">
+            <span class="vote-stat-value">{{ deptCount }}</span>
+            <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="vote-panel">
+        <div class="vote-toolbar">
+          <el-input
+            v-model="keyword"
+            class="vote-search"
+            clearable
+            :prefix-icon="Search"
+            :placeholder="t('vote.searchPlaceholder')"
+          />
+          <div
+            class="vote-dept-filter"
+            :class="{ 'is-filtered': activeDept !== 'all' }"
           >
-            <el-option
-              v-for="option in deptOptions"
-              :key="option.key"
-              :label="option.label"
-              :value="option.key"
-            />
-          </el-select>
+            <span class="vote-dept-filter-label">
+              <el-icon><OfficeBuilding /></el-icon>
+              <span>{{ t("vote.deptLabel") }}</span>
+            </span>
+            <el-select
+              v-model="activeDept"
+              class="vote-dept-select"
+              popper-class="vote-dept-popper"
+            >
+              <el-option
+                v-for="option in deptOptions"
+                :key="option.key"
+                :label="option.label"
+                :value="option.key"
+              />
+            </el-select>
+          </div>
+          <label class="vote-only-voted" :class="{ 'is-active': onlyVoted }">
+            <el-switch v-model="onlyVoted" size="small" />
+            <span>{{
+              t("vote.onlyMyVotes", { count: myVotedPeopleCount })
+            }}</span>
+          </label>
         </div>
-        <label class="vote-only-voted" :class="{ 'is-active': onlyVoted }">
-          <el-switch v-model="onlyVoted" size="small" />
-          <span>{{
-            t("vote.onlyMyVotes", { count: myVotedPeopleCount })
-          }}</span>
-        </label>
-      </div>
 
-      <div v-if="!loading && !loadError && !canVote" class="vote-no-permission">
-        {{ t("vote.noVotePermission") }}
-      </div>
+        <div
+          v-if="!loading && !loadError && !canVote"
+          class="vote-no-permission"
+        >
+          {{ t("vote.noVotePermission") }}
+        </div>
 
-      <!-- 加载骨架屏 -->
-      <div v-if="loading" class="vote-skeleton">
-        <div v-for="g in 2" :key="g" class="vote-dept">
-          <div class="vote-skeleton-head"></div>
-          <div class="vote-grid">
-            <div v-for="i in 8" :key="i" class="vote-person vote-skeleton-card">
-              <div class="vote-skeleton-top">
-                <div class="vote-skeleton-avatar"></div>
-                <div class="vote-skeleton-line vote-skeleton-line--name"></div>
+        <!-- 加载骨架屏 -->
+        <div v-if="loading" class="vote-skeleton">
+          <div v-for="g in 2" :key="g" class="vote-dept">
+            <div class="vote-skeleton-head"></div>
+            <div class="vote-grid">
+              <div
+                v-for="i in 8"
+                :key="i"
+                class="vote-person vote-skeleton-card"
+              >
+                <div class="vote-skeleton-top">
+                  <div class="vote-skeleton-avatar"></div>
+                  <div
+                    class="vote-skeleton-line vote-skeleton-line--name"
+                  ></div>
+                </div>
+                <div class="vote-skeleton-line"></div>
               </div>
-              <div class="vote-skeleton-line"></div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div v-else-if="loadError" class="vote-empty">
-        <el-empty :description="t('vote.loadFailed')">
-          <el-button type="primary" round @click="loadVoteData">
-            {{ t("vote.retry") }}
-          </el-button>
-        </el-empty>
-      </div>
+        <div v-else-if="loadError" class="vote-empty">
+          <el-empty :description="t('vote.loadFailed')">
+            <el-button type="primary" round @click="loadVoteData">
+              {{ t("vote.retry") }}
+            </el-button>
+          </el-empty>
+        </div>
 
-      <div v-else-if="visibleGroups.length === 0" class="vote-empty">
-        <el-empty
-          :description="onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')"
-        />
-      </div>
+        <div v-else-if="visibleGroups.length === 0" class="vote-empty">
+          <el-empty
+            :description="onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')"
+          />
+        </div>
 
-      <template v-else>
-        <section
-          v-for="group in visibleGroups"
-          :key="group.key"
-          class="vote-dept"
-        >
-          <header class="vote-dept-head">
-            <div class="vote-dept-name">{{ group.name }}</div>
-            <div class="vote-dept-meta">
-              <span class="vote-dept-count">
-                {{ t("vote.peopleCount", { count: group.people.length }) }}
-              </span>
-            </div>
-          </header>
-
-          <div class="vote-grid">
-            <article
-              v-for="person in group.people"
-              :key="person.key"
-              class="vote-person"
-              :class="{ 'is-voted': personHasMyVote(person.key) }"
-            >
-              <div class="vote-person-top">
-                <div class="vote-avatar-wrap">
-                  <span class="vote-avatar-ring">
-                    <el-avatar
-                      :size="40"
-                      :src="person.avatar || Avatar"
-                      class="vote-avatar"
-                    >
-                      {{ person.name.slice(-2) }}
-                    </el-avatar>
-                  </span>
-                </div>
-                <div class="vote-person-name" :title="person.name">
-                  {{ person.name }}
-                </div>
-                <span v-if="person.isSelf" class="vote-self-badge">
-                  {{ t("vote.selfBadge") }}
+        <template v-else>
+          <section
+            v-for="group in visibleGroups"
+            :key="group.key"
+            class="vote-dept"
+          >
+            <header class="vote-dept-head">
+              <div class="vote-dept-name">{{ group.name }}</div>
+              <div class="vote-dept-meta">
+                <span class="vote-dept-count">
+                  {{ t("vote.peopleCount", { count: group.people.length }) }}
                 </span>
               </div>
+            </header>
 
-              <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
-              <div class="vote-tag-options">
-                <button
-                  v-for="tag in voteTags"
-                  :key="tag.id"
-                  type="button"
-                  class="vote-tag-option"
-                  :class="{
-                    'is-active': isTagVotedByMe(person.key, tag.id),
-                    'is-locked':
-                      isTagOptionLocked(person.key, tag.id) ||
-                      isSavingTarget(person.key)
-                  }"
-                  :disabled="!canVote || isSavingTarget(person.key)"
-                  :aria-pressed="isTagVotedByMe(person.key, tag.id)"
-                  @click="toggleTagVote(person, tag)"
-                >
-                  <i
-                    class="vote-tag-dot"
-                    :class="`vote-tag-dot--${tag.type}`"
-                  ></i>
-                  <span class="vote-tag-option-name">
-                    {{ tagName(tag.id) }}
+            <div class="vote-grid">
+              <article
+                v-for="person in group.people"
+                :key="person.key"
+                class="vote-person"
+                :class="{ 'is-voted': personHasMyVote(person.key) }"
+              >
+                <div class="vote-person-top">
+                  <div class="vote-avatar-wrap">
+                    <span class="vote-avatar-ring">
+                      <el-avatar
+                        :size="40"
+                        :src="person.avatar || Avatar"
+                        class="vote-avatar"
+                      >
+                        {{ person.name.slice(-2) }}
+                      </el-avatar>
+                    </span>
+                  </div>
+                  <div class="vote-person-name" :title="person.name">
+                    {{ person.name }}
+                  </div>
+                  <span v-if="person.isSelf" class="vote-self-badge">
+                    {{ t("vote.selfBadge") }}
                   </span>
-                  <el-icon
-                    v-if="isTagVotedByMe(person.key, tag.id)"
-                    class="vote-tag-option-check"
+                </div>
+
+                <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
+                <div class="vote-tag-options">
+                  <button
+                    v-for="tag in voteTags"
+                    :key="tag.id"
+                    type="button"
+                    class="vote-tag-option"
+                    :class="{
+                      'is-active': isTagVotedByMe(person.key, tag.id),
+                      'is-locked':
+                        isTagOptionLocked(person.key, tag.id) ||
+                        isSavingTarget(person.key)
+                    }"
+                    :disabled="!canVote || isSavingTarget(person.key)"
+                    :aria-pressed="isTagVotedByMe(person.key, tag.id)"
+                    @click="toggleTagVote(person, tag)"
                   >
-                    <Check />
-                  </el-icon>
-                </button>
-              </div>
-            </article>
-          </div>
-        </section>
-      </template>
-    </div>
+                    <i
+                      class="vote-tag-dot"
+                      :class="`vote-tag-dot--${tag.type}`"
+                    ></i>
+                    <span class="vote-tag-option-name">
+                      {{ tagName(tag.id) }}
+                    </span>
+                    <el-icon
+                      v-if="isTagVotedByMe(person.key, tag.id)"
+                      class="vote-tag-option-check"
+                    >
+                      <Check />
+                    </el-icon>
+                  </button>
+                </div>
+              </article>
+            </div>
+          </section>
+        </template>
+      </div>
+    </template>
+
+    <VoteTagManage v-else />
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
-import { Check, Medal, OfficeBuilding, Search } from "@element-plus/icons-vue";
+import {
+  Check,
+  DataAnalysis,
+  Medal,
+  OfficeBuilding,
+  Search
+} from "@element-plus/icons-vue";
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 import { message } from "@/utils/message";
 import { getFileDownLoadPath } from "@/api/pmApi";
+import { canAccessVoteAdmin } from "@/utils/permissionSettings";
 import {
   getMyVoteTags,
   getVoteCandidates,
@@ -193,8 +235,13 @@ import {
   type VoteCandidatesData,
   type VoteDeptOption
 } from "@/api/vote";
+import VoteTagManage from "./VoteTagManage.vue";
 
 const { t } = useI18n();
+
+/** 投票栏目视图：vote=员工贴标签，admin=投票管理（仅管理员可见） */
+const activeView = ref<"vote" | "admin">("vote");
+const isVoteAdmin = ref(canAccessVoteAdmin());
 
 /** 服务端部门分组兜底 id（未匹配到部门） */
 const UNASSIGNED_DEPT_ID = "UNASSIGNED";
@@ -388,6 +435,8 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
   deptCount.value = Number(data?.deptCount) || 0;
   // 缺省视为可贴；接口明确 canVote=false 时禁用贴标签
   canVote.value = data?.canVote !== false;
+  // 后端 hrAdmin 白名单同样可进入「投票管理」
+  if (data?.hrAdmin === true) isVoteAdmin.value = true;
 
   if (Array.isArray(data?.tags) && data.tags.length) {
     voteTags.value = data.tags.map((tag: any) => ({
@@ -649,6 +698,60 @@ onMounted(loadVoteData);
   .vote-page .vote-dept-name {
     font-size: 15px;
   }
+
+  .vote-page .vote-view-tabs {
+    width: 100%;
+  }
+
+  .vote-page .vote-view-tab {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+}
+
+/* 投票栏目视图切换（投票 / 投票管理） */
+.vote-view-tabs {
+  display: inline-flex;
+  gap: 4px;
+  align-self: flex-start;
+  padding: 4px;
+  margin-bottom: 2px;
+  background: #f1f5f9;
+  border: 1px solid #eef0f3;
+  border-radius: 12px;
+}
+
+.vote-view-tab {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  height: 36px;
+  padding: 0 18px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #64748b;
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  border-radius: 9px;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.vote-view-tab:hover {
+  color: #6366f1;
+  background: rgb(255 255 255 / 70%);
+}
+
+.vote-view-tab.is-active {
+  font-weight: 600;
+  color: #6366f1;
+  background: #fff;
+  box-shadow: 0 2px 10px rgb(99 102 241 / 14%);
 }
 
 .vote-page {

@@ -92,13 +92,6 @@
           </div>
         </transition>
       </el-tab-pane>
-      <el-tab-pane v-if="voteHrAdmin" :label="t('monitor.vote')" name="vote">
-        <transition name="fade-transform" mode="out-in">
-          <div v-if="activeTab === 'vote'" key="vote">
-            <VoteTagManage />
-          </div>
-        </transition>
-      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
@@ -112,7 +105,6 @@ import ManageScore from "./ManageScore.vue";
 import RedeemManage from "./RedeemManage.vue";
 import HistoryScore from "./HistoryScore.vue";
 import TaskList from "./TaskList.vue";
-import VoteTagManage from "./VoteTagManage.vue";
 import avatarImg from "@/assets/login/avatar.svg";
 import {
   getUserList,
@@ -121,9 +113,7 @@ import {
   deleteUser
 } from "@/api/pmApi.ts";
 import { getTeamBuildingExpenses } from "@/api/user.ts";
-import { getVoteCandidates } from "@/api/vote";
 import { getFundMonthsWithHireDate } from "@/utils/fund";
-import { canAccessVoteAdmin } from "@/utils/permissionSettings";
 import { storageLocal } from "@pureadmin/utils";
 import OperationHistory from "./OperationHistory.vue";
 import { isSiteHangzhou } from "@/router/index";
@@ -138,12 +128,9 @@ const { t } = useI18n();
 const TAB_STORAGE_KEY = "monitorActiveTab";
 const route = useRoute();
 const router = useRouter();
-// 是否 HR 投票后台白名单（由候选人接口的 hrAdmin 标识返回），控制「投票管理」Tab 显隐
-const voteHrAdmin = ref(false);
 const validTabNames = () => {
   const names = ["manage", "history", "operation", "exchange"];
   if (isSiteHangzhou()) names.push("task");
-  if (voteHrAdmin.value) names.push("vote");
   return names;
 };
 const resolveQueryTab = value => {
@@ -183,9 +170,6 @@ const mobileTabs = computed(() => {
     list.push({ name: "task", label: t("monitor.task") });
   }
   list.push({ name: "exchange", label: t("redeemManage.tabTitle") });
-  if (voteHrAdmin.value) {
-    list.push({ name: "vote", label: t("monitor.vote") });
-  }
   return list;
 });
 
@@ -509,29 +493,7 @@ const getPreviewUrl = async (file, userId) => {
   }
 };
 
-// 是否具备 HR 投票后台权限：后端候选人接口的 hrAdmin 标识 或 前端「投票管理」白名单，决定「投票管理」Tab 是否显示
-const initVoteHrAdmin = async () => {
-  let backendHrAdmin = false;
-  try {
-    const res = await getVoteCandidates();
-    backendHrAdmin = res?.code === 200 && res?.data?.hrAdmin === true;
-  } catch {
-    backendHrAdmin = false;
-  }
-  voteHrAdmin.value = backendHrAdmin || canAccessVoteAdmin();
-  if (voteHrAdmin.value) {
-    // 初始化时权限尚未返回，地址栏/缓存里的 vote Tab 会被回退，这里恢复一次
-    const wanted = resolveQueryTab(route.query.tab) || readStoredTab();
-    if (wanted === "vote" && activeTab.value !== "vote") {
-      activeTab.value = "vote";
-    }
-  } else if (activeTab.value === "vote") {
-    activeTab.value = "manage";
-  }
-};
-
 onMounted(async () => {
-  initVoteHrAdmin();
   await fetchSearchValue();
   await fetchUserListData();
   loading.value = false;

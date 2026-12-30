@@ -131,7 +131,6 @@
     "onlyInteger": "请输入整数",
     "onlyLessThan10": "请输入不大于10的整数",
     "task": "任务管理",
-    "vote": "投票管理",
     "remark": "备注",
     "operationHistory": "操作历史",
     "operationHistoryTip": "这里展示当前登录账号对员工积分所做的每一次调整记录（加分 / 扣分），包含操作时间、被操作员工、积分变化类型与备注，方便追溯管理动作。",
