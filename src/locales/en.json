@@ -390,7 +390,7 @@
   },
   "voteAdmin": {
     "title": "Vote Management",
-    "titleTip": "All named culture-tag records. Filter by voter, target, department, tag and time, and export Excel (details + employee summary). Visible only to the HR whitelist.",
+    "titleTip": "Grouped by the tagged person: the person, everyone who tagged them, and the tags each voter gave. Visible to HR whitelist only.",
     "export": "Export Excel",
     "exportFileName": "CultureTagVotes",
     "exportFailed": "Export failed, please try again",

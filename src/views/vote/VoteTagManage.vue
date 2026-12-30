@@ -3,107 +3,15 @@
     <el-card class="vote-admin-card">
       <div class="vote-admin-header">
         <div class="vote-admin-title">{{ t("voteAdmin.title") }}</div>
-        <el-button
-          type="primary"
-          :icon="Download"
-          :loading="exporting"
-          @click="handleExport"
-        >
-          {{ t("voteAdmin.export") }}
-        </el-button>
       </div>
 
       <div class="history-sub-bar">
         <div class="bar-tip">{{ t("voteAdmin.titleTip") }}</div>
       </div>
 
-      <div class="filter-bar">
-        <el-form :model="searchForm" inline class="filter-form" @submit.prevent>
-          <el-form-item :label="t('voteAdmin.voter')" prop="voterKeyword">
-            <el-input
-              v-model="searchForm.voterKeyword"
-              clearable
-              :placeholder="t('voteAdmin.voterPlaceholder')"
-              @keyup.enter="handleSearch"
-            />
-          </el-form-item>
-          <el-form-item :label="t('voteAdmin.voterDept')" prop="voterDeptId">
-            <el-select
-              v-model="searchForm.voterDeptId"
-              clearable
-              filterable
-              :placeholder="t('voteAdmin.deptPlaceholder')"
-            >
-              <el-option
-                v-for="opt in deptOptions"
-                :key="opt.value"
-                :label="opt.label"
-                :value="opt.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('voteAdmin.target')" prop="targetKeyword">
-            <el-input
-              v-model="searchForm.targetKeyword"
-              clearable
-              :placeholder="t('voteAdmin.targetPlaceholder')"
-              @keyup.enter="handleSearch"
-            />
-          </el-form-item>
-          <el-form-item :label="t('voteAdmin.targetDept')" prop="targetDeptId">
-            <el-select
-              v-model="searchForm.targetDeptId"
-              clearable
-              filterable
-              :placeholder="t('voteAdmin.deptPlaceholder')"
-            >
-              <el-option
-                v-for="opt in deptOptions"
-                :key="opt.value"
-                :label="opt.label"
-                :value="opt.value"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('voteAdmin.tag')" prop="tagCode">
-            <el-select
-              v-model="searchForm.tagCode"
-              clearable
-              :placeholder="t('voteAdmin.tagPlaceholder')"
-            >
-              <el-option
-                v-for="tag in TAG_OPTIONS"
-                :key="tag.code"
-                :label="tagLabelByCode(tag.code)"
-                :value="tag.code"
-              />
-            </el-select>
-          </el-form-item>
-          <el-form-item :label="t('voteAdmin.time')" prop="dateRange">
-            <el-date-picker
-              v-model="searchForm.dateRange"
-              type="daterange"
-              value-format="YYYY-MM-DD"
-              range-separator="-"
-              :start-placeholder="t('voteAdmin.startDate')"
-              :end-placeholder="t('voteAdmin.endDate')"
-              class="vote-date-range"
-            />
-          </el-form-item>
-          <el-form-item class="filter-item-actions">
-            <el-button type="primary" @click="handleSearch">
-              {{ t("voteAdmin.query") }}
-            </el-button>
-            <el-button @click="handleReset">
-              {{ t("voteAdmin.reset") }}
-            </el-button>
-          </el-form-item>
-        </el-form>
-      </div>
-
       <el-table
         v-loading="loading"
-        :data="records"
+        :data="rows"
         class="vote-admin-table"
         header-row-class-name="exchange-header"
         style="width: 100%"
@@ -111,274 +19,98 @@
         <template #empty>
           <div class="vote-admin-empty">{{ t("voteAdmin.empty") }}</div>
         </template>
-        <el-table-column :label="t('voteAdmin.voter')" min-width="170">
+        <el-table-column :label="t('voteAdmin.target')" min-width="160">
           <template #default="scope">
-            <div class="vote-user-cell">
-              <span class="vote-user-name">{{
-                scope.row.voterName || "-"
-              }}</span>
-              <span v-if="scope.row.voterDeptName" class="vote-dept-text">{{
-                scope.row.voterDeptName
-              }}</span>
+            <span class="vote-target-name">{{
+              scope.row.targetName || "-"
+            }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('voteAdmin.voter')" min-width="200">
+          <template #default="scope">
+            <div class="vote-agg-lines">
+              <div
+                v-for="voter in scope.row.voters"
+                :key="voter.voterKey"
+                class="vote-agg-line vote-voter-name"
+                :title="voter.voterName"
+              >
+                {{ voter.voterName || "-" }}
+              </div>
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('voteAdmin.target')" min-width="170">
+        <el-table-column :label="t('voteAdmin.tag')" min-width="220">
           <template #default="scope">
-            <div class="vote-user-cell">
-              <span class="vote-user-name">{{
-                scope.row.targetName || "-"
-              }}</span>
-              <span v-if="scope.row.targetDeptName" class="vote-dept-text">{{
-                scope.row.targetDeptName
-              }}</span>
+            <div class="vote-agg-lines">
+              <div
+                v-for="voter in scope.row.voters"
+                :key="voter.voterKey"
+                class="vote-agg-line vote-tag-line"
+                :title="voter.tagText"
+              >
+                {{ voter.tagText }}
+              </div>
             </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('voteAdmin.tag')" width="110" align="center">
-          <template #default="scope">
-            <el-tag :type="tagTypeOf(scope.row.tagCode)" effect="light" round>
-              {{ tagLabelOf(scope.row) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column
-          :label="t('voteAdmin.firstTime')"
-          width="170"
-          align="center"
-        >
-          <template #default="scope">
-            {{ formatTime(scope.row.createdAt) }}
-          </template>
-        </el-table-column>
-        <el-table-column
-          :label="t('voteAdmin.updatedAt')"
-          width="170"
-          align="center"
-        >
-          <template #default="scope">
-            {{ formatTime(scope.row.updatedAt) }}
           </template>
         </el-table-column>
       </el-table>
-
-      <div class="vote-admin-pagination">
-        <el-pagination
-          :current-page="pagination.pageNo"
-          :page-size="pagination.pageSize"
-          :page-sizes="[20, 50, 100]"
-          :total="pagination.total"
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handlePageChange"
-          @size-change="handleSizeChange"
-        />
-      </div>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
-import { Download } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
-import dayjs from "dayjs";
-import ExcelJS from "exceljs";
-import { getDeptTree } from "@/api/pmApi";
-import {
-  getVoteAdminTagPage,
-  type VoteAdminTagQuery,
-  type VoteAdminTagRecord
-} from "@/api/vote";
+import { getVoteAdminTagPage, type VoteAdminTagRecord } from "@/api/vote";
 
 const { t } = useI18n();
 
-const TAG_OPTIONS = [
-  { code: "sunny", type: "warning" },
-  { code: "fresh", type: "success" },
-  { code: "responsible", type: "primary" },
-  { code: "reliable", type: "danger" }
-] as const;
+/** 固定标签展示顺序：阳光 → 保鲜 → 担当 → 靠谱 */
+const TAG_ORDER = ["sunny", "fresh", "responsible", "reliable"];
+/** 全量请求时每页条数（服务端 pageSize 硬上限 100） */
+const FULL_PAGE_SIZE = 100;
 
-type TagCode = (typeof TAG_OPTIONS)[number]["code"];
-type TagType = "primary" | "success" | "warning" | "danger" | "info";
+interface VoterTagItem {
+  voterKey: string;
+  voterName: string;
+  /** 该用户贴的标签文本（顿号分隔） */
+  tagText: string;
+}
 
-/** 导出时分页请求的每页条数（服务端 pageSize 硬上限 100） */
-const EXPORT_PAGE_SIZE = 100;
+interface TargetRow {
+  targetKey: string;
+  targetName: string;
+  /** 所有贴过该被贴人的用户及其标签，一行对应一人 */
+  voters: VoterTagItem[];
+}
 
-const tagTypeOf = (code?: string): TagType =>
-  TAG_OPTIONS.find(tag => tag.code === code)?.type || "info";
+const loading = ref(false);
+const rows = ref<TargetRow[]>([]);
 
 const tagLabelByCode = (code?: string) => {
-  if (!code) return "-";
-  const key = `vote.tags.${code}`;
+  const value = String(code || "");
+  if (!value) return "";
+  const key = `vote.tags.${value}`;
   const text = t(key);
-  return text === key ? code : text;
+  return text === key ? value : text;
 };
 
-const tagLabelOf = (row: VoteAdminTagRecord) =>
-  row.tagName || tagLabelByCode(row.tagCode);
-
-const formatTime = (val?: string) => val || "-";
-
-// 移动端检测：仅用于样式，不改变列表逻辑
-const isMobile = ref(false);
-let mobileMediaQuery: MediaQueryList | null = null;
-const handleMobileChange = (e: MediaQueryListEvent | MediaQueryList) => {
-  isMobile.value = e.matches;
-};
-onMounted(() => {
-  mobileMediaQuery = window.matchMedia("(max-width: 768px)");
-  isMobile.value = mobileMediaQuery.matches;
-  mobileMediaQuery.addEventListener("change", handleMobileChange);
-});
-onBeforeUnmount(() => {
-  mobileMediaQuery?.removeEventListener("change", handleMobileChange);
-});
-
-const searchForm = reactive({
-  voterKeyword: "",
-  voterDeptId: "",
-  targetKeyword: "",
-  targetDeptId: "",
-  tagCode: "",
-  dateRange: [] as string[]
-});
-
-const pagination = reactive({
-  pageNo: 1,
-  pageSize: 20,
-  total: 0
-});
-
-const records = ref<VoteAdminTagRecord[]>([]);
-const loading = ref(false);
-const exporting = ref(false);
-const deptOptions = ref<{ value: string; label: string }[]>([]);
-
-const buildQuery = (): VoteAdminTagQuery => {
-  const params: VoteAdminTagQuery = {};
-  if (searchForm.voterKeyword.trim()) {
-    params.voterKeyword = searchForm.voterKeyword.trim();
-  }
-  if (searchForm.voterDeptId) params.voterDeptId = searchForm.voterDeptId;
-  if (searchForm.targetKeyword.trim()) {
-    params.targetKeyword = searchForm.targetKeyword.trim();
-  }
-  if (searchForm.targetDeptId) params.targetDeptId = searchForm.targetDeptId;
-  if (searchForm.tagCode) params.tagCode = searchForm.tagCode;
-  if (
-    Array.isArray(searchForm.dateRange) &&
-    searchForm.dateRange.length === 2
-  ) {
-    params.startDate = searchForm.dateRange[0];
-    params.endDate = searchForm.dateRange[1];
-  }
-  return params;
+const tagSortIndex = (code: string) => {
+  const index = TAG_ORDER.indexOf(code);
+  return index === -1 ? TAG_ORDER.length : index;
 };
 
-const fetchList = async () => {
-  loading.value = true;
-  try {
-    const res: any = await getVoteAdminTagPage({
-      ...buildQuery(),
-      pageNo: pagination.pageNo,
-      pageSize: pagination.pageSize
-    });
-    if (res?.code === 200) {
-      records.value = Array.isArray(res.data?.records) ? res.data.records : [];
-      pagination.total = Number(res.data?.total) || 0;
-    } else {
-      records.value = [];
-      pagination.total = 0;
-      ElMessage.error(res?.msg || t("voteAdmin.loadFailed"));
-    }
-  } catch (error: any) {
-    records.value = [];
-    pagination.total = 0;
-    ElMessage.error(error?.message || t("voteAdmin.loadFailed"));
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleSearch = () => {
-  pagination.pageNo = 1;
-  fetchList();
-};
-
-const handleReset = () => {
-  searchForm.voterKeyword = "";
-  searchForm.voterDeptId = "";
-  searchForm.targetKeyword = "";
-  searchForm.targetDeptId = "";
-  searchForm.tagCode = "";
-  searchForm.dateRange = [];
-  pagination.pageNo = 1;
-  fetchList();
-};
-
-const handlePageChange = (pageNo: number) => {
-  pagination.pageNo = pageNo;
-  fetchList();
-};
-
-const handleSizeChange = (pageSize: number) => {
-  pagination.pageSize = pageSize;
-  pagination.pageNo = 1;
-  fetchList();
-};
-
-const fetchDeptOptions = async () => {
-  try {
-    const res: any = await getDeptTree();
-    const tree = Array.isArray(res?.data)
-      ? res.data
-      : Array.isArray(res)
-        ? res
-        : [];
-    const options: { value: string; label: string }[] = [];
-    const walk = (nodes: any[], parents: string[]) => {
-      (nodes || []).forEach(node => {
-        if (!node) return;
-        const name = node.deptName || String(node.deptId ?? "");
-        const chain = [...parents, name];
-        if (node.deptId !== undefined && node.deptId !== null) {
-          options.push({
-            value: String(node.deptId),
-            label: chain.join(" / ")
-          });
-        }
-        walk(node.children || [], chain);
-      });
-    };
-    walk(tree, []);
-    options.push({ value: "UNASSIGNED", label: t("vote.unassignedDept") });
-    deptOptions.value = options;
-  } catch {
-    deptOptions.value = [
-      { value: "UNASSIGNED", label: t("vote.unassignedDept") }
-    ];
-  }
-};
-
-/** 导出防 Excel 公式注入：以 = + - @ 等开头的文本前置单引号 */
-const safeCell = (value?: unknown) => {
-  const text = value === null || value === undefined ? "" : String(value);
-  return /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
-};
-
-/** 按当前筛选条件全量分页拉取所有明细（忽略页面当前页码/每页条数） */
-const fetchAllRecordsForExport = async (): Promise<VoteAdminTagRecord[]> => {
+/** 全量分页拉取所有贴标签明细（投票为一次性活动，直接取全量后前端聚合） */
+const fetchAllRecords = async (): Promise<VoteAdminTagRecord[]> => {
   const all: VoteAdminTagRecord[] = [];
   let pageNo = 1;
   let total = 0;
   do {
     const res: any = await getVoteAdminTagPage({
-      ...buildQuery(),
       pageNo,
-      pageSize: EXPORT_PAGE_SIZE
+      pageSize: FULL_PAGE_SIZE
     });
     if (res?.code !== 200) {
       throw new Error(res?.msg || t("voteAdmin.loadFailed"));
@@ -390,163 +122,104 @@ const fetchAllRecordsForExport = async (): Promise<VoteAdminTagRecord[]> => {
     all.push(...list);
     if (!list.length) break;
     pageNo += 1;
-  } while ((pageNo - 1) * EXPORT_PAGE_SIZE < total);
+  } while ((pageNo - 1) * FULL_PAGE_SIZE < total);
   return all;
 };
 
-const styleExportSheet = (sheet: ExcelJS.Worksheet) => {
-  const headerRow = sheet.getRow(1);
-  headerRow.font = { bold: true, color: { argb: "FFFFFFFF" }, size: 11 };
-  headerRow.fill = {
-    type: "pattern",
-    pattern: "solid",
-    fgColor: { argb: "FF2563EB" }
-  };
-  headerRow.alignment = { vertical: "middle", horizontal: "center" };
-  headerRow.height = 24;
+/** 按被贴人聚合：第一列被贴人，第二列贴标签人（一人一行），第三列对应标签 */
+const buildRows = (list: VoteAdminTagRecord[]): TargetRow[] => {
+  const targetMap = new Map<
+    string,
+    {
+      targetName: string;
+      voters: Map<string, { voterName: string; tags: Set<string> }>;
+    }
+  >();
 
-  sheet.eachRow((row, rowNumber) => {
-    if (rowNumber === 1) return;
-    row.alignment = { vertical: "middle", horizontal: "left" };
-    row.font = { size: 11 };
-    row.height = 20;
-  });
-
-  sheet.columns?.forEach(column => {
-    let maxLength = 0;
-    column.eachCell?.({ includeEmpty: true }, cell => {
-      const length = cell.value ? String(cell.value).length : 0;
-      if (length > maxLength) maxLength = length;
-    });
-    const current = column.width || 10;
-    column.width = Math.min(Math.max(maxLength + 2, current), 50);
-  });
-};
-
-const buildExportWorkbook = (list: VoteAdminTagRecord[]) => {
-  const workbook = new ExcelJS.Workbook();
-  workbook.creator = "Peidi Score System";
-  workbook.created = new Date();
-
-  // Sheet1：投票明细（与页面列表口径一致）
-  const detailSheet = workbook.addWorksheet(t("voteAdmin.sheetDetail"));
-  detailSheet.columns = [
-    { header: t("voteAdmin.voter"), key: "voterName", width: 16 },
-    { header: t("voteAdmin.voterDept"), key: "voterDeptName", width: 30 },
-    { header: t("voteAdmin.target"), key: "targetName", width: 16 },
-    { header: t("voteAdmin.targetDept"), key: "targetDeptName", width: 30 },
-    { header: t("voteAdmin.tag"), key: "tagName", width: 12 },
-    { header: t("voteAdmin.firstTime"), key: "createdAt", width: 20 },
-    { header: t("voteAdmin.updatedAt"), key: "updatedAt", width: 20 }
-  ];
   list.forEach(item => {
-    detailSheet.addRow({
-      voterName: safeCell(item.voterName || "-"),
-      voterDeptName: safeCell(item.voterDeptName || ""),
-      targetName: safeCell(item.targetName || "-"),
-      targetDeptName: safeCell(item.targetDeptName || ""),
-      tagName: safeCell(tagLabelOf(item)),
-      createdAt: formatTime(item.createdAt),
-      updatedAt: formatTime(item.updatedAt)
-    });
-  });
-  styleExportSheet(detailSheet);
-
-  // Sheet2：员工汇总（按与 Sheet1 相同的筛选结果聚合每个被贴人的各标签次数）
-  interface SummaryEntry {
-    targetName: string;
-    targetDeptName: string;
-    counts: Record<TagCode, number>;
-    total: number;
-  }
-  const summaryMap = new Map<string, SummaryEntry>();
-  list.forEach(item => {
-    const key = item.targetUserId || item.targetName || "";
-    if (!summaryMap.has(key)) {
-      summaryMap.set(key, {
+    const targetKey = String(item.targetUserId || item.targetName || "");
+    if (!targetKey) return;
+    if (!targetMap.has(targetKey)) {
+      targetMap.set(targetKey, {
         targetName: item.targetName || "",
-        targetDeptName: item.targetDeptName || "",
-        counts: { sunny: 0, fresh: 0, responsible: 0, reliable: 0 },
-        total: 0
+        voters: new Map()
       });
     }
-    const entry = summaryMap.get(key)!;
-    if (item.targetName) entry.targetName = item.targetName;
-    if (item.targetDeptName) entry.targetDeptName = item.targetDeptName;
-    if (item.tagCode && item.tagCode in entry.counts) {
-      entry.counts[item.tagCode as TagCode] += 1;
+    const target = targetMap.get(targetKey)!;
+    if (item.targetName) target.targetName = item.targetName;
+
+    const voterKey = String(item.voterId || item.voterName || "");
+    if (!voterKey) return;
+    if (!target.voters.has(voterKey)) {
+      target.voters.set(voterKey, {
+        voterName: item.voterName || "",
+        tags: new Set()
+      });
     }
-    entry.total += 1;
+    const voter = target.voters.get(voterKey)!;
+    if (item.voterName) voter.voterName = item.voterName;
+    if (item.tagCode) voter.tags.add(String(item.tagCode));
   });
-  const summaryRows = [...summaryMap.entries()].sort(
-    (a, b) =>
-      b[1].total - a[1].total ||
-      a[1].targetDeptName.localeCompare(b[1].targetDeptName, "zh-CN") ||
-      a[0].localeCompare(b[0])
-  );
 
-  const summarySheet = workbook.addWorksheet(t("voteAdmin.sheetSummary"));
-  summarySheet.columns = [
-    { header: t("voteAdmin.target"), key: "targetName", width: 16 },
-    { header: t("voteAdmin.targetDept"), key: "targetDeptName", width: 30 },
-    { header: t("vote.tags.sunny"), key: "sunny", width: 10 },
-    { header: t("vote.tags.fresh"), key: "fresh", width: 10 },
-    { header: t("vote.tags.responsible"), key: "responsible", width: 10 },
-    { header: t("vote.tags.reliable"), key: "reliable", width: 10 },
-    { header: t("voteAdmin.totalCount"), key: "totalCount", width: 10 }
-  ];
-  summaryRows.forEach(([targetUserId, entry]) => {
-    summarySheet.addRow({
-      targetName: safeCell(entry.targetName || targetUserId),
-      targetDeptName: safeCell(entry.targetDeptName),
-      sunny: entry.counts.sunny,
-      fresh: entry.counts.fresh,
-      responsible: entry.counts.responsible,
-      reliable: entry.counts.reliable,
-      totalCount: entry.total
-    });
-  });
-  styleExportSheet(summarySheet);
-
-  return workbook;
+  return [...targetMap.entries()]
+    .map(([targetKey, target]) => {
+      const voters: VoterTagItem[] = [...target.voters.entries()]
+        .map(([voterKey, voter]) => {
+          const tags = [...voter.tags].sort(
+            (a, b) => tagSortIndex(a) - tagSortIndex(b) || a.localeCompare(b)
+          );
+          return {
+            voterKey,
+            voterName: voter.voterName,
+            tagText: tags.map(tagLabelByCode).filter(Boolean).join("、")
+          };
+        })
+        .sort(
+          (a, b) =>
+            a.voterName.localeCompare(b.voterName, "zh-CN") ||
+            a.voterKey.localeCompare(b.voterKey)
+        );
+      return {
+        targetKey,
+        targetName: target.targetName || targetKey,
+        voters
+      };
+    })
+    .sort(
+      (a, b) =>
+        a.targetName.localeCompare(b.targetName, "zh-CN") ||
+        a.targetKey.localeCompare(b.targetKey)
+    );
 };
 
-const handleExport = async () => {
-  if (exporting.value) return;
-  exporting.value = true;
+const fetchAll = async () => {
+  loading.value = true;
   try {
-    // 前端按当前筛选条件全量请求所有分页数据，再自行生成双 Sheet Excel
-    const list = await fetchAllRecordsForExport();
-    if (!list.length) {
-      ElMessage.warning(t("voteAdmin.exportEmpty"));
-      return;
-    }
-    const workbook = buildExportWorkbook(list);
-    const buffer = await workbook.xlsx.writeBuffer();
-    const blob = new Blob([buffer], {
-      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${t("voteAdmin.exportFileName")}_${dayjs().format(
-      "YYYYMMDD"
-    )}.xlsx`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    ElMessage.success(t("voteAdmin.exportSuccess"));
+    const list = await fetchAllRecords();
+    rows.value = buildRows(list);
   } catch (error: any) {
-    ElMessage.error(error?.message || t("voteAdmin.exportFailed"));
+    rows.value = [];
+    ElMessage.error(error?.message || t("voteAdmin.loadFailed"));
   } finally {
-    exporting.value = false;
+    loading.value = false;
   }
+};
+
+// 移动端检测：仅用于样式，不改变列表逻辑
+const isMobile = ref(false);
+let mobileMediaQuery: MediaQueryList | null = null;
+const handleMobileChange = (e: MediaQueryListEvent | MediaQueryList) => {
+  isMobile.value = e.matches;
 };
 
 onMounted(() => {
-  fetchDeptOptions();
-  fetchList();
+  mobileMediaQuery = window.matchMedia("(max-width: 768px)");
+  isMobile.value = mobileMediaQuery.matches;
+  mobileMediaQuery.addEventListener("change", handleMobileChange);
+  fetchAll();
+});
+onBeforeUnmount(() => {
+  mobileMediaQuery?.removeEventListener("change", handleMobileChange);
 });
 </script>
 
@@ -588,67 +261,42 @@ onMounted(() => {
   color: #606266;
 }
 
-.filter-bar {
-  padding: 16px 18px;
-  margin-bottom: 20px;
-  background: #fafbfc;
-  border: 1px solid #f0f1f3;
-  border-radius: 12px;
-}
-
-.filter-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-}
-
-.filter-form :deep(.el-form-item) {
-  margin-right: 0;
-  margin-bottom: 0;
-}
-
-.filter-form :deep(.el-form-item__label) {
-  font-size: 13px;
-  color: #606266;
-}
-
-.filter-form :deep(.el-input),
-.filter-form :deep(.el-select) {
-  width: 176px;
-}
-
-.filter-form :deep(.vote-date-range) {
-  width: 240px;
-}
-
-.filter-item-actions {
-  margin-left: auto;
-}
-
 .vote-admin-table {
   width: 100%;
   font-size: 14px;
 }
 
-.vote-user-cell {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.vote-admin-table :deep(.el-table__cell) {
+  vertical-align: top;
 }
 
-.vote-user-name {
+.vote-target-name {
+  display: inline-block;
+  padding-top: 2px;
   font-weight: 600;
   color: #303133;
 }
 
-.vote-dept-text {
+/* 第二列（贴标签人）与第三列（标签）逐行一一对应 */
+.vote-agg-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.vote-agg-line {
   overflow: hidden;
-  font-size: 12px;
-  color: #909399;
+  line-height: 26px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.vote-voter-name {
+  font-weight: 600;
+  color: #303133;
+}
+
+.vote-tag-line {
+  color: #4f46e5;
 }
 
 .vote-admin-empty {
@@ -656,12 +304,6 @@ onMounted(() => {
   font-size: 16px;
   color: #888;
   text-align: center;
-}
-
-.vote-admin-pagination {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
 }
 
 /* ===== 移动端适配 ===== */
@@ -680,65 +322,19 @@ onMounted(() => {
 
   .history-sub-bar {
     padding: 12px;
+    margin-bottom: 14px;
   }
 
   .bar-tip {
     font-size: 13px;
   }
 
-  .filter-bar {
-    padding: 12px;
+  .vote-admin-table {
+    font-size: 13px;
   }
 
-  .filter-form {
-    flex-direction: column;
-    gap: 10px;
-    align-items: stretch;
-  }
-
-  .filter-form :deep(.el-form-item) {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    width: 100%;
-  }
-
-  .filter-form :deep(.el-form-item__label) {
-    justify-content: flex-start;
-    width: auto !important;
-    padding: 0 0 4px;
-  }
-
-  .filter-form :deep(.el-form-item__content) {
-    margin-left: 0 !important;
-  }
-
-  .filter-form :deep(.el-input),
-  .filter-form :deep(.el-select),
-  .filter-form :deep(.vote-date-range) {
-    width: 100% !important;
-  }
-
-  .filter-item-actions :deep(.el-form-item__content) {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
-  }
-
-  .filter-item-actions :deep(.el-button) {
-    flex: 1;
-    min-width: 0;
-    margin-left: 0;
-  }
-
-  .vote-admin-pagination {
-    justify-content: center;
-    overflow-x: auto;
-  }
-
-  .vote-admin-pagination :deep(.el-pagination) {
-    flex-wrap: wrap;
-    justify-content: center;
+  .vote-agg-line {
+    line-height: 24px;
   }
 }
 </style>
