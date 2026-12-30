@@ -1121,6 +1121,8 @@ onMounted(loadVoteData);
 
   .vote-page .vote-board {
     grid-template-columns: 1fr;
+    grid-auto-columns: auto;
+    grid-auto-flow: row;
     gap: 12px;
   }
 
@@ -1603,7 +1605,10 @@ onMounted(loadVoteData);
 /* ===== 顶层分栏：前台（左）/ 中台（中）/ 后台（右） ===== */
 .vote-board {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+
+  /* 前台 / 中台 / 后台 / 集团管理中心 四个分栏始终一行展示，不换行 */
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 14px;
   align-items: start;
 }
