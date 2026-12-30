@@ -72,5 +72,26 @@ export default [
         component: () => import("@/views/EsgPlus/view/index.vue")
       }
     ]
+  },
+  {
+    // 文化标签投票：独立项目（隐藏入口，不在积分系统菜单中展示）
+    path: "/pvote",
+    name: "Pvote",
+    meta: {
+      rank: 105,
+      showLink: false
+    },
+    redirect: "/pvote/index",
+    children: [
+      {
+        path: "/pvote/index",
+        name: "PvoteIndex",
+        component: () => import("@/views/VotePlus/index.vue"),
+        meta: {
+          title: "投票",
+          showLink: false
+        }
+      }
+    ]
   }
 ] satisfies Array<RouteConfigsTable>;

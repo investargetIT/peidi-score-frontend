@@ -1,253 +1,302 @@
 <template>
-  <div class="vote-page">
-    <!-- 管理员（后端 hrAdmin 或前端投票管理白名单）可在投票栏目内切换「投票 / 投票管理」 -->
-    <div v-if="isVoteAdmin" class="vote-view-tabs">
-      <button
-        type="button"
-        class="vote-view-tab"
-        :class="{ 'is-active': activeView === 'vote' }"
-        @click="activeView = 'vote'"
-      >
-        <el-icon><Medal /></el-icon>
-        <span>{{ t("vote.title") }}</span>
-      </button>
-      <button
-        type="button"
-        class="vote-view-tab"
-        :class="{ 'is-active': activeView === 'admin' }"
-        @click="activeView = 'admin'"
-      >
-        <el-icon><DataAnalysis /></el-icon>
-        <span>{{ t("voteAdmin.title") }}</span>
-      </button>
-    </div>
-
-    <template v-if="activeView === 'vote'">
-      <!-- 顶部渐变头图 -->
-      <section class="vote-hero">
-        <div class="vote-hero-main">
-          <h1 class="vote-hero-title">
-            <span class="vote-hero-icon">
-              <el-icon><Medal /></el-icon>
-            </span>
-            <span>{{ t("vote.title") }}</span>
-          </h1>
-          <p class="vote-hero-desc">{{ t("vote.subBarTip") }}</p>
+  <div class="pvote-shell">
+    <header class="pvote-topbar">
+      <div class="pvote-brand">
+        <div class="pvote-brand-mark">P</div>
+        <div class="pvote-brand-text">
+          <span class="brand-name">佩蒂股份</span>
+          <span class="brand-en">PEIDI</span>
         </div>
-
-        <div class="vote-stats">
-          <div class="vote-stat">
-            <span class="vote-stat-value">{{ candidateCount }}</span>
-            <span class="vote-stat-label">{{ t("vote.statPeople") }}</span>
-          </div>
-          <div class="vote-stat">
-            <span class="vote-stat-value">{{ deptCount }}</span>
-            <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
-          </div>
-          <div class="vote-stat">
-            <span class="vote-stat-value">{{ myVotedPeopleCount }}</span>
-            <span class="vote-stat-label">{{ t("vote.statTagged") }}</span>
-          </div>
-        </div>
-      </section>
-
-      <div class="vote-panel">
-        <div class="vote-toolbar">
-          <el-input
-            v-model="keyword"
-            class="vote-search"
-            clearable
-            :prefix-icon="Search"
-            :placeholder="t('vote.searchPlaceholder')"
-          />
-          <div
-            class="vote-dept-filter"
-            :class="{ 'is-filtered': activeDept !== 'all' }"
-          >
-            <span class="vote-dept-filter-label">
-              <el-icon><OfficeBuilding /></el-icon>
-              <span>{{ t("vote.deptLabel") }}</span>
-            </span>
-            <el-select
-              v-model="activeDept"
-              class="vote-dept-select"
-              popper-class="vote-dept-popper"
+      </div>
+      <div class="pvote-topbar-right">
+        <div class="pvote-topbar-tag">Culture · Tags · Vote</div>
+        <el-dropdown v-if="username" trigger="click">
+          <div class="pvote-welcome">
+            <el-icon><UserFilled /></el-icon>
+            <span
+              >欢迎回来，<b>{{ username }}</b></span
             >
-              <el-option :label="allDeptOptionLabel" value="all" />
-              <el-option-group
-                v-for="group in deptOptionGroups"
-                :key="group.label"
-                :label="group.label"
-              >
-                <el-option
-                  v-for="option in group.options"
-                  :key="option.key"
-                  :label="option.label"
-                  :value="option.key"
-                />
-              </el-option-group>
-            </el-select>
+            <el-icon class="dropdown-arrow"><ArrowDown /></el-icon>
           </div>
-          <label class="vote-only-voted" :class="{ 'is-active': onlyVoted }">
-            <el-switch v-model="onlyVoted" size="small" />
-            <span>{{
-              t("vote.onlyMyVotes", { count: myVotedPeopleCount })
-            }}</span>
-          </label>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item @click="handleExit">
+                <span class="text-[14px] py-[5px]">退出登录</span>
+              </el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
+      </div>
+    </header>
+
+    <main class="pvote-main">
+      <div class="vote-page">
+        <!-- 管理员（后端 hrAdmin 或前端投票管理白名单）可在投票栏目内切换「投票 / 投票管理」 -->
+        <div v-if="isVoteAdmin" class="vote-view-tabs">
+          <button
+            type="button"
+            class="vote-view-tab"
+            :class="{ 'is-active': activeView === 'vote' }"
+            @click="activeView = 'vote'"
+          >
+            <el-icon><Medal /></el-icon>
+            <span>{{ t("vote.title") }}</span>
+          </button>
+          <button
+            type="button"
+            class="vote-view-tab"
+            :class="{ 'is-active': activeView === 'admin' }"
+            @click="activeView = 'admin'"
+          >
+            <el-icon><DataAnalysis /></el-icon>
+            <span>{{ t("voteAdmin.title") }}</span>
+          </button>
         </div>
 
-        <div
-          v-if="!loading && !loadError && !canVote"
-          class="vote-no-permission"
-        >
-          {{ t("vote.noVotePermission") }}
-        </div>
+        <template v-if="activeView === 'vote'">
+          <!-- 顶部渐变头图 -->
+          <section class="vote-hero">
+            <div class="vote-hero-main">
+              <h1 class="vote-hero-title">
+                <span class="vote-hero-icon">
+                  <el-icon><Medal /></el-icon>
+                </span>
+                <span>{{ t("vote.title") }}</span>
+              </h1>
+              <p class="vote-hero-desc">{{ t("vote.subBarTip") }}</p>
+            </div>
 
-        <!-- 加载骨架屏 -->
-        <div v-if="loading" class="vote-skeleton">
-          <div v-for="g in 2" :key="g" class="vote-dept">
-            <div class="vote-skeleton-head"></div>
-            <div class="vote-grid">
-              <div
-                v-for="i in 8"
-                :key="i"
-                class="vote-person vote-skeleton-card"
-              >
-                <div class="vote-skeleton-top">
-                  <div class="vote-skeleton-avatar"></div>
-                  <div
-                    class="vote-skeleton-line vote-skeleton-line--name"
-                  ></div>
-                </div>
-                <div class="vote-skeleton-line"></div>
+            <div class="vote-stats">
+              <div class="vote-stat">
+                <span class="vote-stat-value">{{ candidateCount }}</span>
+                <span class="vote-stat-label">{{ t("vote.statPeople") }}</span>
+              </div>
+              <div class="vote-stat">
+                <span class="vote-stat-value">{{ deptCount }}</span>
+                <span class="vote-stat-label">{{ t("vote.statDepts") }}</span>
+              </div>
+              <div class="vote-stat">
+                <span class="vote-stat-value">{{ myVotedPeopleCount }}</span>
+                <span class="vote-stat-label">{{ t("vote.statTagged") }}</span>
               </div>
             </div>
-          </div>
-        </div>
+          </section>
 
-        <div v-else-if="loadError" class="vote-empty">
-          <el-empty :description="t('vote.loadFailed')">
-            <el-button type="primary" round @click="loadVoteData">
-              {{ t("vote.retry") }}
-            </el-button>
-          </el-empty>
-        </div>
-
-        <div v-else-if="visibleColumns.length === 0" class="vote-empty">
-          <el-empty
-            :description="onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')"
-          />
-        </div>
-
-        <template v-else>
-          <div class="vote-board">
-            <section
-              v-for="column in visibleColumns"
-              :key="column.key"
-              class="vote-board-col"
-            >
-              <header class="vote-board-head">
-                <span class="vote-board-title">{{ column.label }}</span>
-                <span class="vote-board-meta">
-                  <span class="vote-board-count">
-                    {{ t("vote.peopleCount", { count: column.count }) }}
-                  </span>
-                  <span class="vote-board-tagged">
-                    {{ t("vote.taggedCount", { count: column.taggedCount }) }}
-                  </span>
+          <div class="vote-panel">
+            <div class="vote-toolbar">
+              <el-input
+                v-model="keyword"
+                class="vote-search"
+                clearable
+                :prefix-icon="Search"
+                :placeholder="t('vote.searchPlaceholder')"
+              />
+              <div
+                class="vote-dept-filter"
+                :class="{ 'is-filtered': activeDept !== 'all' }"
+              >
+                <span class="vote-dept-filter-label">
+                  <el-icon><OfficeBuilding /></el-icon>
+                  <span>{{ t("vote.deptLabel") }}</span>
                 </span>
-              </header>
-
-              <div class="vote-board-body">
-                <div v-if="column.groups.length === 0" class="vote-board-empty">
-                  {{ boardEmptyText }}
-                </div>
-                <section
-                  v-for="group in column.groups"
-                  :key="group.key"
-                  class="vote-dept"
+                <el-select
+                  v-model="activeDept"
+                  class="vote-dept-select"
+                  popper-class="vote-dept-popper"
                 >
-                  <header class="vote-dept-head">
-                    <div class="vote-dept-name">{{ group.name }}</div>
-                    <div class="vote-dept-meta">
-                      <span class="vote-dept-count">
+                  <el-option :label="allDeptOptionLabel" value="all" />
+                  <el-option-group
+                    v-for="group in deptOptionGroups"
+                    :key="group.label"
+                    :label="group.label"
+                  >
+                    <el-option
+                      v-for="option in group.options"
+                      :key="option.key"
+                      :label="option.label"
+                      :value="option.key"
+                    />
+                  </el-option-group>
+                </el-select>
+              </div>
+              <label
+                class="vote-only-voted"
+                :class="{ 'is-active': onlyVoted }"
+              >
+                <el-switch v-model="onlyVoted" size="small" />
+                <span>{{
+                  t("vote.onlyMyVotes", { count: myVotedPeopleCount })
+                }}</span>
+              </label>
+            </div>
+
+            <div
+              v-if="!loading && !loadError && !canVote"
+              class="vote-no-permission"
+            >
+              {{ t("vote.noVotePermission") }}
+            </div>
+
+            <!-- 加载骨架屏 -->
+            <div v-if="loading" class="vote-skeleton">
+              <div v-for="g in 2" :key="g" class="vote-dept">
+                <div class="vote-skeleton-head"></div>
+                <div class="vote-grid">
+                  <div
+                    v-for="i in 8"
+                    :key="i"
+                    class="vote-person vote-skeleton-card"
+                  >
+                    <div class="vote-skeleton-top">
+                      <div class="vote-skeleton-avatar"></div>
+                      <div
+                        class="vote-skeleton-line vote-skeleton-line--name"
+                      ></div>
+                    </div>
+                    <div class="vote-skeleton-line"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div v-else-if="loadError" class="vote-empty">
+              <el-empty :description="t('vote.loadFailed')">
+                <el-button type="primary" round @click="loadVoteData">
+                  {{ t("vote.retry") }}
+                </el-button>
+              </el-empty>
+            </div>
+
+            <div v-else-if="visibleColumns.length === 0" class="vote-empty">
+              <el-empty
+                :description="
+                  onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')
+                "
+              />
+            </div>
+
+            <template v-else>
+              <div class="vote-board">
+                <section
+                  v-for="column in visibleColumns"
+                  :key="column.key"
+                  class="vote-board-col"
+                >
+                  <header class="vote-board-head">
+                    <span class="vote-board-title">{{ column.label }}</span>
+                    <span class="vote-board-meta">
+                      <span class="vote-board-count">
+                        {{ t("vote.peopleCount", { count: column.count }) }}
+                      </span>
+                      <span class="vote-board-tagged">
                         {{
-                          t("vote.peopleCount", { count: group.people.length })
+                          t("vote.taggedCount", { count: column.taggedCount })
                         }}
                       </span>
-                    </div>
+                    </span>
                   </header>
 
-                  <div class="vote-grid">
-                    <article
-                      v-for="person in group.people"
-                      :key="person.key"
-                      class="vote-person"
-                      :class="{ 'is-voted': personHasMyVote(person.key) }"
+                  <div class="vote-board-body">
+                    <div
+                      v-if="column.groups.length === 0"
+                      class="vote-board-empty"
                     >
-                      <div class="vote-person-top">
-                        <div class="vote-avatar-wrap">
-                          <span class="vote-avatar-ring">
-                            <el-avatar
-                              :size="40"
-                              :src="person.avatar || Avatar"
-                              class="vote-avatar"
-                            >
-                              {{ person.name.slice(-2) }}
-                            </el-avatar>
+                      {{ boardEmptyText }}
+                    </div>
+                    <section
+                      v-for="group in column.groups"
+                      :key="group.key"
+                      class="vote-dept"
+                    >
+                      <header class="vote-dept-head">
+                        <div class="vote-dept-name">{{ group.name }}</div>
+                        <div class="vote-dept-meta">
+                          <span class="vote-dept-count">
+                            {{
+                              t("vote.peopleCount", {
+                                count: group.people.length
+                              })
+                            }}
                           </span>
                         </div>
-                        <div class="vote-person-name" :title="person.name">
-                          {{ person.name }}
-                        </div>
-                        <span v-if="person.isSelf" class="vote-self-badge">
-                          {{ t("vote.selfBadge") }}
-                        </span>
-                      </div>
+                      </header>
 
-                      <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
-                      <div class="vote-tag-options">
-                        <button
-                          v-for="tag in voteTags"
-                          :key="tag.id"
-                          type="button"
-                          class="vote-tag-option"
-                          :class="{
-                            'is-active': isTagVotedByMe(person.key, tag.id),
-                            'is-locked':
-                              isTagOptionLocked(person.key, tag.id) ||
-                              isSavingTarget(person.key)
-                          }"
-                          :disabled="!canVote || isSavingTarget(person.key)"
-                          :aria-pressed="isTagVotedByMe(person.key, tag.id)"
-                          @click="toggleTagVote(person, tag)"
+                      <div class="vote-grid">
+                        <article
+                          v-for="person in group.people"
+                          :key="person.key"
+                          class="vote-person"
+                          :class="{ 'is-voted': personHasMyVote(person.key) }"
                         >
-                          <i
-                            class="vote-tag-dot"
-                            :class="`vote-tag-dot--${tag.type}`"
-                          ></i>
-                          <span class="vote-tag-option-name">
-                            {{ tagName(tag.id) }}
-                          </span>
-                          <el-icon
-                            v-if="isTagVotedByMe(person.key, tag.id)"
-                            class="vote-tag-option-check"
-                          >
-                            <Check />
-                          </el-icon>
-                        </button>
+                          <div class="vote-person-top">
+                            <div class="vote-avatar-wrap">
+                              <span class="vote-avatar-ring">
+                                <el-avatar
+                                  :size="40"
+                                  :src="person.avatar || Avatar"
+                                  class="vote-avatar"
+                                >
+                                  {{ person.name.slice(-2) }}
+                                </el-avatar>
+                              </span>
+                            </div>
+                            <div class="vote-person-name" :title="person.name">
+                              {{ person.name }}
+                            </div>
+                            <span v-if="person.isSelf" class="vote-self-badge">
+                              {{ t("vote.selfBadge") }}
+                            </span>
+                          </div>
+
+                          <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
+                          <div class="vote-tag-options">
+                            <button
+                              v-for="tag in voteTags"
+                              :key="tag.id"
+                              type="button"
+                              class="vote-tag-option"
+                              :class="{
+                                'is-active': isTagVotedByMe(person.key, tag.id),
+                                'is-locked':
+                                  isTagOptionLocked(person.key, tag.id) ||
+                                  isSavingTarget(person.key)
+                              }"
+                              :disabled="!canVote || isSavingTarget(person.key)"
+                              :aria-pressed="isTagVotedByMe(person.key, tag.id)"
+                              @click="toggleTagVote(person, tag)"
+                            >
+                              <i
+                                class="vote-tag-dot"
+                                :class="`vote-tag-dot--${tag.type}`"
+                              ></i>
+                              <span class="vote-tag-option-name">
+                                {{ tagName(tag.id) }}
+                              </span>
+                              <el-icon
+                                v-if="isTagVotedByMe(person.key, tag.id)"
+                                class="vote-tag-option-check"
+                              >
+                                <Check />
+                              </el-icon>
+                            </button>
+                          </div>
+                        </article>
                       </div>
-                    </article>
+                    </section>
                   </div>
                 </section>
               </div>
-            </section>
+            </template>
           </div>
         </template>
-      </div>
-    </template>
 
-    <VoteTagManage v-else />
+        <VoteTagManage v-else />
+      </div>
+    </main>
+
+    <footer class="pvote-footer">
+      {{ new Date().getFullYear() }} 佩蒂股份 · 文化标签投票
+    </footer>
   </div>
 </template>
 
@@ -255,12 +304,16 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
+  ArrowDown,
   Check,
   DataAnalysis,
   Medal,
   OfficeBuilding,
-  Search
+  Search,
+  UserFilled
 } from "@element-plus/icons-vue";
+import { ElMessageBox } from "element-plus";
+import { clearRememberedCreds, removeToken } from "@/utils/auth";
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 import { message } from "@/utils/message";
@@ -277,6 +330,38 @@ import {
 import VoteTagManage from "./VoteTagManage.vue";
 
 const { t } = useI18n();
+
+/** 当前登录用户名 */
+const username = computed(() => {
+  try {
+    const info = JSON.parse(localStorage.getItem("dataSource") || "{}");
+    return info.username || "";
+  } catch {
+    return "";
+  }
+});
+
+/** 退出登录：清登录态后走统一登录页，重新登录回跳回本独立项目 */
+const handleExit = async () => {
+  try {
+    await ElMessageBox.confirm("确定要退出登录吗？", "提示", {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning"
+    });
+    localStorage.setItem("pridi-unLoginUrl", "/pvote/index");
+    clearRememberedCreds();
+    removeToken();
+    document.cookie.split(";").forEach(cookie => {
+      document.cookie = cookie
+        .replace(/^ +/, "")
+        .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+    });
+    window.location.href = window.location.origin + "/#/login_";
+  } catch {
+    // 用户取消，不做任何操作
+  }
+};
 
 /** 投票栏目视图：vote=员工贴标签，admin=投票管理（仅管理员可见） */
 const activeView = ref<"vote" | "admin">("vote");
@@ -878,6 +963,20 @@ onMounted(loadVoteData);
 
 /* ===== 移动端适配 ===== */
 @media (width <= 768px) {
+  .pvote-shell {
+    padding: 12px 12px 20px;
+  }
+
+  .pvote-shell .pvote-topbar {
+    padding: 10px 14px;
+    margin-bottom: 14px;
+    border-radius: 14px;
+  }
+
+  .pvote-shell .pvote-topbar-tag {
+    display: none;
+  }
+
   .vote-page .vote-hero {
     gap: 16px;
     padding: 20px 18px;
@@ -1020,6 +1119,129 @@ onMounted(loadVoteData);
   color: #6366f1;
   background: #fff;
   box-shadow: 0 2px 10px rgb(99 102 241 / 14%);
+}
+
+/* ===== 独立项目外壳（品牌栏 / 内容 / 页脚） ===== */
+.pvote-shell {
+  box-sizing: border-box;
+  min-height: 100vh;
+  padding: 18px 24px 28px;
+  background: radial-gradient(
+      900px 480px at 0% -10%,
+      rgb(99 102 241 / 12%) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      760px 420px at 100% 0%,
+      rgb(236 72 153 / 10%) 0%,
+      transparent 55%
+    ),
+    #f5f6fb;
+}
+
+.pvote-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 1400px;
+  padding: 12px 20px;
+  margin: 0 auto 18px;
+  background: rgb(255 255 255 / 88%);
+  backdrop-filter: blur(10px);
+  border: 1px solid #eef0f6;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px -22px rgb(30 41 59 / 40%);
+}
+
+.pvote-brand {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.pvote-brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1 0%, #ec4899 100%);
+  border-radius: 10px;
+  box-shadow: 0 6px 14px rgb(99 102 241 / 30%);
+}
+
+.pvote-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.pvote-brand-text .brand-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.pvote-brand-text .brand-en {
+  font-size: 10px;
+  font-weight: 600;
+  color: #a5a9c4;
+  letter-spacing: 0.22em;
+}
+
+.pvote-topbar-right {
+  display: inline-flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.pvote-topbar-tag {
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #6366f1;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.pvote-welcome {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 13px;
+  color: #4b5563;
+  cursor: pointer;
+  outline: none;
+}
+
+.pvote-welcome b {
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.pvote-welcome .dropdown-arrow {
+  font-size: 12px;
+  color: #909399;
+}
+
+.pvote-main {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+.pvote-footer {
+  margin-top: 20px;
+  font-size: 12px;
+  color: #a5a9c4;
+  text-align: center;
 }
 
 .vote-page {

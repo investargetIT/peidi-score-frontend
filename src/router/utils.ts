@@ -31,7 +31,7 @@ const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
 
 // 动态路由
 import { getAsyncRoutes } from "@/api/routes";
-import { canAccessRedeem, canAccessVote } from "@/utils/permissionSettings";
+import { canAccessRedeem } from "@/utils/permissionSettings";
 import { MENU_ICONS } from "@/utils/menuIcons";
 
 function handRank(routeInfo: any) {
@@ -351,34 +351,6 @@ function initRouter() {
               title: t("menu.redeem"),
               showParent: false,
               icon: MENU_ICONS.redeem
-            }
-          }
-        ]
-      });
-    }
-
-    // 「投票」菜单目前仅白名单（沈皓钰）可见，名单见 utils/permissionSettings 的 VOTE_USER_IDS
-    if (canAccessVote()) {
-      temp.push({
-        path: "/vote",
-        name: "VoteLayout",
-        redirect: "/vote/index",
-        component: Layout,
-        meta: {
-          icon: MENU_ICONS.vote,
-          title: t("menu.vote"),
-          rank: 4,
-          showLink: true
-        },
-        children: [
-          {
-            path: "/vote/index",
-            name: "vote",
-            // component: () => import("@/views/vote/index.vue"),
-            meta: {
-              title: t("menu.vote"),
-              showParent: false,
-              icon: MENU_ICONS.vote
             }
           }
         ]

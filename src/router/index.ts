@@ -170,32 +170,6 @@ const routes = [
         }
       }
     ]
-  },
-  {
-    path: "/vote",
-    name: "VoteLayout",
-    redirect: "/vote/index",
-    component: Layout,
-    meta: {
-      icon: MENU_ICONS.vote,
-      title: t("menu.vote"),
-      rank: 4,
-      // 菜单显隐由动态路由统一控制（见 router/utils.ts 的 canAccessVote），
-      // 这里固定隐藏，避免与动态路由重复出菜单；直接访问 /vote 由路由守卫兜底拦截。
-      showLink: false
-    },
-    children: [
-      {
-        path: "/vote/index",
-        name: "vote",
-        component: () => import("@/views/vote/index.vue"),
-        meta: {
-          title: t("menu.vote"),
-          showParent: false,
-          icon: MENU_ICONS.vote
-        }
-      }
-    ]
   }
   // {
   //   path: "/task",
@@ -365,8 +339,8 @@ router.beforeEach((to: ToRouteType, _from, next) => {
       next({ path: "/error/403" });
       return;
     }
-    // 「投票」访问控制：目前仅白名单（沈皓钰）可访问，canAccessVote 返回 false 时即使手动输入地址也进不去
-    if (to.path.startsWith("/vote") && !canAccessVote()) {
+    // 「投票」独立项目（/pvote）访问控制：白名单外人员即使手动输入地址也进不去
+    if (to.path.startsWith("/pvote") && !canAccessVote()) {
       NProgress.done();
       next({ path: "/error/403" });
       return;

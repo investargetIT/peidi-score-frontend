@@ -110,9 +110,8 @@ export const canAccessRedeem = (): boolean => true;
 export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
 
 /**
- * 侧边栏「投票」是否可见 / 可访问。
- * 目前仅白名单内人员可见；路由、菜单、守卫会自动跟随。
- * 后续向全员开放时，改成 `true`（或按需扩展到白名单）即可。
+ * 投票独立项目（`/pvote/index`）是否可访问。
+ * 目前仅白名单内人员可访问，路由守卫会拦截非白名单；后续向全员开放时改成 `true` 即可。
  */
 export const canAccessVote = (): boolean => hasModulePermission("vote");
 
