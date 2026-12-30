@@ -317,7 +317,7 @@ import { clearRememberedCreds, removeToken } from "@/utils/auth";
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 import { message } from "@/utils/message";
-import { getDeptTree, getFileDownLoadPath } from "@/api/pmApi";
+import { getDeptTree, getFileDownLoadPath, getUserList } from "@/api/pmApi";
 import { buildDeptPathMap } from "@/utils/dept";
 import { canAccessVoteAdmin } from "@/utils/permissionSettings";
 import {
@@ -444,6 +444,8 @@ interface VotePerson {
   deptName: string;
   avatar: string;
   isSelf: boolean;
+  /** 入职日期（YYYY-MM-DD；空串表示未维护） */
+  hireDate: string;
 }
 
 interface VoteDeptOptionWithTop extends VoteDeptOption {
@@ -656,7 +658,27 @@ const fetchDeptTreeMapping = async (): Promise<Map<string, string[]>> => {
   }
 };
 
-const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
+/** 拉取全量员工入职日期映射：userId → hireDate（YYYY-MM-DD；空值表示未维护） */
+const fetchHireDateMap = async (): Promise<Map<string, string>> => {
+  const map = new Map<string, string>();
+  try {
+    const res: any = await getUserList({ pageNo: 1, pageSize: 10000 });
+    const records = Array.isArray(res?.data?.records) ? res.data.records : [];
+    records.forEach((item: any) => {
+      const userId = item?.userId != null ? String(item.userId) : "";
+      if (!userId) return;
+      map.set(userId, String(item?.hireDate || "").slice(0, 10));
+    });
+  } catch (error) {
+    console.warn("获取员工入职日期失败，投票页将按姓名排序:", error);
+  }
+  return map;
+};
+
+const applyCandidatesData = (
+  data: Partial<VoteCandidatesData>,
+  hireDateMap: Map<string, string> = new Map()
+) => {
   // 缺省视为可贴；接口明确 canVote=false 时禁用贴标签
   canVote.value = data?.canVote !== false;
   // 后端 hrAdmin 白名单同样可进入「投票管理」
@@ -715,13 +737,15 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
 
     countMap.set(deptId, (countMap.get(deptId) || 0) + 1);
     avatarSources.push(emp?.avatarUrl);
+    const empUserId = emp?.userId != null ? String(emp.userId) : "";
     nextPeople.push({
       key: String(emp?.userId ?? emp?.id ?? emp?.fullName ?? `emp-${index}`),
       name,
       deptId,
       deptName,
       avatar: "",
-      isSelf: !!emp?.isSelf
+      isSelf: !!emp?.isSelf,
+      hireDate: (empUserId && hireDateMap.get(empUserId)) || ""
     });
   });
   people.value = nextPeople;
@@ -761,9 +785,22 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
       order: Number.MAX_SAFE_INTEGER
     });
   });
+  // 每个部门内最早的入职日期（未维护的按最晚处理），用于部门排序
+  const deptEarliestHire = new Map<string, string>();
+  nextPeople.forEach(person => {
+    if (!person.hireDate) return;
+    const prev = deptEarliestHire.get(person.deptId);
+    if (!prev || person.hireDate < prev) {
+      deptEarliestHire.set(person.deptId, person.hireDate);
+    }
+  });
+  const deptHireSortKey = (deptId: string) =>
+    deptEarliestHire.get(deptId) || "9999-12-31";
   deptEntries.sort(
     (a, b) =>
-      topGroupRank(a.topGroup) - topGroupRank(b.topGroup) || a.order - b.order
+      topGroupRank(a.topGroup) - topGroupRank(b.topGroup) ||
+      deptHireSortKey(a.deptId).localeCompare(deptHireSortKey(b.deptId)) ||
+      a.order - b.order
   );
   departments.value = deptEntries;
   candidateCount.value = nextPeople.length;
@@ -794,11 +831,13 @@ const loadVoteData = async () => {
   loading.value = true;
   loadError.value = false;
   try {
-    const [candidatesRes, mineRes, pathMap]: any[] = await Promise.all([
-      getVoteCandidates(),
-      getMyVoteTags(),
-      fetchDeptTreeMapping()
-    ]);
+    const [candidatesRes, mineRes, pathMap, hireDateMap]: any[] =
+      await Promise.all([
+        getVoteCandidates(),
+        getMyVoteTags(),
+        fetchDeptTreeMapping(),
+        fetchHireDateMap()
+      ]);
     deptPathMap.value = pathMap instanceof Map ? pathMap : new Map();
     if (candidatesRes?.code !== 200) {
       throw new Error(candidatesRes?.msg || t("vote.loadFailed"));
@@ -806,7 +845,10 @@ const loadVoteData = async () => {
     if (mineRes?.code !== 200) {
       throw new Error(mineRes?.msg || t("vote.loadFailed"));
     }
-    applyCandidatesData(candidatesRes.data || {});
+    applyCandidatesData(
+      candidatesRes.data || {},
+      hireDateMap instanceof Map ? hireDateMap : new Map()
+    );
     applyMineRecords(mineRes.data);
   } catch (error) {
     console.error("获取投票数据失败:", error);
@@ -855,13 +897,20 @@ const buildDeptGroups = (
     groups.get(groupKey)!.people.push(person);
   });
 
-  const compareName = (a: VotePerson, b: VotePerson) =>
-    a.name.localeCompare(b.name, "zh-CN");
+  // 入职日期最早的排最前；未维护入职日期的排在最后，同日期按姓名
+  const comparePerson = (a: VotePerson, b: VotePerson) => {
+    const da = a.hireDate || "";
+    const db = b.hireDate || "";
+    if (da && db && da !== db) return da.localeCompare(db);
+    if (da && !db) return -1;
+    if (!da && db) return 1;
+    return a.name.localeCompare(b.name, "zh-CN");
+  };
   return [...groups.values()]
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "zh-CN"))
     .map(group => ({
       ...group,
-      people: [...group.people].sort(compareName)
+      people: [...group.people].sort(comparePerson)
     }));
 };
 
