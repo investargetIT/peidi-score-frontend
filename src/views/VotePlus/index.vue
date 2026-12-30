@@ -328,6 +328,14 @@ import {
   type VoteDeptOption
 } from "@/api/vote";
 import VoteTagManage from "./VoteTagManage.vue";
+import {
+  DEPT_SORT_RULES,
+  HIDDEN_DEPT_KEYWORDS,
+  HIDDEN_EMPLOYEE_NAMES,
+  KEEP_NAMES_IN_HIDDEN_DEPT,
+  OTHER_TOP_GROUP,
+  TOP_GROUP_ORDER
+} from "./config";
 
 const { t } = useI18n();
 
@@ -370,20 +378,7 @@ const isVoteAdmin = ref(canAccessVoteAdmin());
 /** 服务端部门分组兜底 id（未匹配到部门） */
 const UNASSIGNED_DEPT_ID = "UNASSIGNED";
 
-/** 顶层分组顺序：投票页按「前台（左）→ 中台（中）→ 后台（右）→ 集团管理中心」分栏展示 */
-const TOP_GROUP_ORDER = ["前台", "中台", "后台", "集团管理中心"];
-const OTHER_TOP_GROUP = "其他";
-
-/**
- * 部门展示规则（前端过滤）：
- * - 部门路径命中 HIDDEN_DEPT_KEYWORDS 的部门（如「仓储」「乐佩」及其下属组）只保留
- *   KEEP_NAMES_IN_HIDDEN_DEPT 里的员工，其余员工不展示；部门分组仍保留（不会丢掉他们所属部门）。
- * - 接口返回的姓名若为生僻/异体字，按实际写法列入保留名单。
- */
-const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
-const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁瓅"];
-/** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
-const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞"];
+// 展示规则配置（隐藏部门/保留名单/分栏顺序/排序定制）统一维护在 ./config.ts
 
 /** 姓名归一化：去掉空白与零宽字符，避免接口姓名带不可见字符导致匹配失败 */
 const normalizeEmployeeName = (name?: string) =>
@@ -675,6 +670,23 @@ const fetchHireDateMap = async (): Promise<Map<string, string>> => {
   return map;
 };
 
+/**
+ * 应用配置中的部门排序定制规则（config.ts 的 DEPT_SORT_RULES）：
+ * 将 before 部门移动到 after 部门之前；仅同顶层分组内生效。
+ */
+const applyDeptSortRules = (list: VoteDeptOptionWithTop[]) => {
+  (DEPT_SORT_RULES || []).forEach(rule => {
+    const beforeIdx = list.findIndex(item => item.deptName === rule.before);
+    const afterIdx = list.findIndex(item => item.deptName === rule.after);
+    if (beforeIdx === -1 || afterIdx === -1 || beforeIdx < afterIdx) return;
+    if (list[beforeIdx].topGroup !== list[afterIdx].topGroup) return;
+    const [moved] = list.splice(beforeIdx, 1);
+    const targetIdx = list.findIndex(item => item.deptName === rule.after);
+    list.splice(targetIdx, 0, moved);
+  });
+  return list;
+};
+
 const applyCandidatesData = (
   data: Partial<VoteCandidatesData>,
   hireDateMap: Map<string, string> = new Map()
@@ -802,6 +814,7 @@ const applyCandidatesData = (
       deptHireSortKey(a.deptId).localeCompare(deptHireSortKey(b.deptId)) ||
       a.order - b.order
   );
+  applyDeptSortRules(deptEntries);
   departments.value = deptEntries;
   candidateCount.value = nextPeople.length;
   deptCount.value = deptEntries.length;
