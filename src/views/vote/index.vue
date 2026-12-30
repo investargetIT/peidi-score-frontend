@@ -1108,11 +1108,12 @@ onMounted(loadVoteData);
 }
 
 .vote-hero-desc {
-  max-width: 560px;
+  max-width: 640px;
   margin: 0;
   font-size: 13.5px;
   line-height: 1.7;
   color: rgb(255 255 255 / 86%);
+  white-space: pre-line;
 }
 
 .vote-stats {

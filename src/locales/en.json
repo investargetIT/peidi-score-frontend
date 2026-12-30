@@ -358,7 +358,7 @@
   },
   "vote": {
     "title": "Vote",
-    "subBarTip": "Click a culture tag (Sunny, Fresh, Responsible, Reliable) on a member card to tag them — you can tag yourself too. Up to 2 tags per person; click a selected tag again to cancel. Tagging only — no voting results are shown.",
+    "subBarTip": "Values are not slogans on the wall — they are the people around us.\nWho is the \"Sunny\" one in your eyes? Whose \"Responsible\" side impressed you most? Open a member card and pick the 2 tags from \"Sunny / Fresh / Responsible / Reliable\" that best match them, and give them to TA — every colleague is eligible, including yourself.\nPicked wrong? Tap again to undo. For now we only collect what you notice and show no results — feel free to express yourself~",
     "statPeople": "Candidates",
     "statDepts": "Departments",
     "statTagged": "My Tagged",
