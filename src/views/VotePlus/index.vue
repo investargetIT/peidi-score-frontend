@@ -376,11 +376,12 @@ const OTHER_TOP_GROUP = "其他";
 
 /**
  * 部门展示规则（前端过滤）：
- * - 部门路径命中 HIDDEN_DEPT_KEYWORDS 的整个部门（含下属组，如「仓储」「乐佩」及其客户组）不展示；
- * - KEEP_NAMES_IN_HIDDEN_DEPT 中的员工即使所在部门被隐藏也保留展示，归入「其他成员」分组。
+ * - 部门路径命中 HIDDEN_DEPT_KEYWORDS 的部门（如「仓储」「乐佩」及其下属组）只保留
+ *   KEEP_NAMES_IN_HIDDEN_DEPT 里的员工，其余员工不展示；部门分组仍保留（不会丢掉他们所属部门）。
+ * - 接口返回的姓名可能存在繁简体差异（如 袁栎 / 袁櫟），两种写法都列入。
  */
 const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
-const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎"];
+const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎", "袁櫟"];
 /** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
 const HIDDEN_EMPLOYEE_NAMES = ["外包设计"];
 
@@ -408,7 +409,6 @@ const isKeptHiddenEmployee = (name?: string) => {
     return !!key && (target === key || target.includes(key));
   });
 };
-const OTHER_MEMBERS_KEY_PREFIX = "__other__:";
 
 type VoteTagType = "primary" | "success" | "warning" | "danger" | "info";
 
@@ -689,7 +689,6 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
   const avatarSources: unknown[] = [];
   const nextPeople: VotePerson[] = [];
   const countMap = new Map<string, number>();
-  const otherMembersTopGroup = new Map<string, string>();
   candidates.forEach((emp: any, index: number) => {
     const name = emp?.fullName || emp?.name || "";
     // 按姓名排除的账号（如「外包设计」）不展示
@@ -702,16 +701,10 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
       ? deptMetaMap.get(rawDeptId) || resolveDeptInfo(rawDeptId, emp?.deptName)
       : resolveDeptInfo("", emp?.deptName);
 
-    let deptId = rawDeptId || UNASSIGNED_DEPT_ID;
-    let deptName = info.name;
-    if (info.hidden) {
-      if (!isKeptHiddenEmployee(name)) return;
-      deptId = `${OTHER_MEMBERS_KEY_PREFIX}${info.topGroup}`;
-      deptName = t("vote.otherMembers");
-      otherMembersTopGroup.set(deptId, info.topGroup);
-    } else if (!deptName) {
-      deptName = t("vote.unassignedDept");
-    }
+    // 隐藏部门只过滤员工：保留名单内的人仍挂在原部门下（部门不丢）
+    if (info.hidden && !isKeptHiddenEmployee(name)) return;
+    const deptId = rawDeptId || UNASSIGNED_DEPT_ID;
+    const deptName = info.name || t("vote.unassignedDept");
 
     countMap.set(deptId, (countMap.get(deptId) || 0) + 1);
     avatarSources.push(emp?.avatarUrl);
@@ -732,7 +725,8 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
     const deptId = String(dept?.deptId ?? "");
     if (!deptId) return;
     const meta = deptMetaMap.get(deptId);
-    if (!meta || meta.hidden) return;
+    if (!meta) return;
+    // 隐藏部门只保留名单内员工，count>0 时部门分组照常展示
     const count = countMap.get(deptId) || 0;
     if (!count) return;
     deptEntries.push({
@@ -746,22 +740,18 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
       order: index
     });
   });
-  // 候选人里存在但接口 departments 未返回的部门（如「其他成员」分组），兜底补齐
+  // 候选人里存在但接口 departments 未返回的部门，兜底补齐（保持原部门展示）
   nextPeople.forEach(person => {
     if (deptEntries.some(item => item.deptId === person.deptId)) return;
     const count = countMap.get(person.deptId) || 0;
     if (!count) return;
-    const isOtherMembers = otherMembersTopGroup.has(person.deptId);
-    const topGroup =
-      otherMembersTopGroup.get(person.deptId) ||
-      resolveDeptInfo(person.deptId, person.deptName).topGroup;
+    const topGroup = resolveDeptInfo(person.deptId, person.deptName).topGroup;
     deptEntries.push({
       deptId: person.deptId,
       deptName: person.deptName || t("vote.unassignedDept"),
       count,
       topGroup,
-      // 「其他成员」（隐藏部门中保留的员工）固定排在该分栏最前面，方便看到
-      order: isOtherMembers ? -1 : Number.MAX_SAFE_INTEGER
+      order: Number.MAX_SAFE_INTEGER
     });
   });
   deptEntries.sort(
