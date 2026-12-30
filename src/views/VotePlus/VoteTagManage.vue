@@ -56,6 +56,7 @@
           :data="visibleRows"
           class="vote-admin-table"
           header-row-class-name="exchange-header"
+          height="max(320px, calc(100vh - 430px))"
           style="width: 100%"
         >
           <template #empty>
