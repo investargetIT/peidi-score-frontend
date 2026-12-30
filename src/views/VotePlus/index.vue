@@ -365,7 +365,11 @@ const handleExit = async () => {
         .replace(/^ +/, "")
         .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
     });
-    window.location.href = window.location.origin + "/#/login_";
+    // 钉钉环境走本地 /login 自动免登；普通浏览器走 /login_ → 统一登录门户
+    const isDingTalk = navigator.userAgent.includes("DingTalk");
+    window.location.href = `${window.location.origin}/#/${
+      isDingTalk ? "login" : "login_"
+    }`;
   } catch {
     // 用户取消，不做任何操作
   }

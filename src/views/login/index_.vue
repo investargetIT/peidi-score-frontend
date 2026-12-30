@@ -14,6 +14,15 @@ import {
 } from "@/utils/portalLogin";
 import { message } from "@/utils/message";
 
+/** 无法自动登录时的去向：钉钉环境走本地 /login 免登，其他环境跳统一登录门户 */
+const gotoLogin = () => {
+  if (navigator.userAgent.includes("DingTalk")) {
+    window.location.href = `${window.location.origin}/#/login`;
+    return;
+  }
+  redirectToWebLogin();
+};
+
 /** 取 url 上的 key1(账号) / key2(密码) / key3(记住我)，值均为 AES 加密后的字符串 */
 const getKeyFromUrl = () => {
   const url = window.location.href;
@@ -58,7 +67,7 @@ onMounted(async () => {
       const ok = await loginWithCreds(username, password, scope);
       if (!ok) {
         clearRememberedCreds();
-        redirectToWebLogin();
+        gotoLogin();
         return;
       }
       navigateAfterLogin();
@@ -66,7 +75,7 @@ onMounted(async () => {
       console.error("登录失败:", error);
       message("登录失败" + error, { type: "error" });
       clearRememberedCreds();
-      redirectToWebLogin();
+      gotoLogin();
     }
     return;
   }
@@ -76,7 +85,7 @@ onMounted(async () => {
     navigateAfterLogin();
     return;
   }
-  redirectToWebLogin();
+  gotoLogin();
 });
 </script>
 
