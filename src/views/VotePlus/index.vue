@@ -9,7 +9,6 @@
         </div>
       </div>
       <div class="pvote-topbar-right">
-        <div class="pvote-topbar-tag">Culture · Tags · Vote</div>
         <el-dropdown v-if="username" trigger="click">
           <div class="pvote-welcome">
             <el-icon><UserFilled /></el-icon>
@@ -1117,10 +1116,6 @@ onMounted(loadVoteData);
     border-radius: 14px;
   }
 
-  .pvote-shell .pvote-topbar-tag {
-    display: none;
-  }
-
   .vote-page .vote-hero {
     gap: 16px;
     padding: 20px 18px;
@@ -1345,17 +1340,6 @@ onMounted(loadVoteData);
   display: inline-flex;
   gap: 14px;
   align-items: center;
-}
-
-.pvote-topbar-tag {
-  padding: 4px 12px;
-  font-size: 11px;
-  font-weight: 600;
-  color: #6366f1;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
-  background: #eef2ff;
-  border-radius: 999px;
 }
 
 .pvote-welcome {
