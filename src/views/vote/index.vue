@@ -149,84 +149,86 @@
                 </span>
               </header>
 
-              <section
-                v-for="group in column.groups"
-                :key="group.key"
-                class="vote-dept"
-              >
-                <header class="vote-dept-head">
-                  <div class="vote-dept-name">{{ group.name }}</div>
-                  <div class="vote-dept-meta">
-                    <span class="vote-dept-count">
-                      {{
-                        t("vote.peopleCount", { count: group.people.length })
-                      }}
-                    </span>
-                  </div>
-                </header>
-
-                <div class="vote-grid">
-                  <article
-                    v-for="person in group.people"
-                    :key="person.key"
-                    class="vote-person"
-                    :class="{ 'is-voted': personHasMyVote(person.key) }"
-                  >
-                    <div class="vote-person-top">
-                      <div class="vote-avatar-wrap">
-                        <span class="vote-avatar-ring">
-                          <el-avatar
-                            :size="40"
-                            :src="person.avatar || Avatar"
-                            class="vote-avatar"
-                          >
-                            {{ person.name.slice(-2) }}
-                          </el-avatar>
-                        </span>
-                      </div>
-                      <div class="vote-person-name" :title="person.name">
-                        {{ person.name }}
-                      </div>
-                      <span v-if="person.isSelf" class="vote-self-badge">
-                        {{ t("vote.selfBadge") }}
+              <div class="vote-board-body">
+                <section
+                  v-for="group in column.groups"
+                  :key="group.key"
+                  class="vote-dept"
+                >
+                  <header class="vote-dept-head">
+                    <div class="vote-dept-name">{{ group.name }}</div>
+                    <div class="vote-dept-meta">
+                      <span class="vote-dept-count">
+                        {{
+                          t("vote.peopleCount", { count: group.people.length })
+                        }}
                       </span>
                     </div>
+                  </header>
 
-                    <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
-                    <div class="vote-tag-options">
-                      <button
-                        v-for="tag in voteTags"
-                        :key="tag.id"
-                        type="button"
-                        class="vote-tag-option"
-                        :class="{
-                          'is-active': isTagVotedByMe(person.key, tag.id),
-                          'is-locked':
-                            isTagOptionLocked(person.key, tag.id) ||
-                            isSavingTarget(person.key)
-                        }"
-                        :disabled="!canVote || isSavingTarget(person.key)"
-                        :aria-pressed="isTagVotedByMe(person.key, tag.id)"
-                        @click="toggleTagVote(person, tag)"
-                      >
-                        <i
-                          class="vote-tag-dot"
-                          :class="`vote-tag-dot--${tag.type}`"
-                        ></i>
-                        <span class="vote-tag-option-name">
-                          {{ tagName(tag.id) }}
+                  <div class="vote-grid">
+                    <article
+                      v-for="person in group.people"
+                      :key="person.key"
+                      class="vote-person"
+                      :class="{ 'is-voted': personHasMyVote(person.key) }"
+                    >
+                      <div class="vote-person-top">
+                        <div class="vote-avatar-wrap">
+                          <span class="vote-avatar-ring">
+                            <el-avatar
+                              :size="40"
+                              :src="person.avatar || Avatar"
+                              class="vote-avatar"
+                            >
+                              {{ person.name.slice(-2) }}
+                            </el-avatar>
+                          </span>
+                        </div>
+                        <div class="vote-person-name" :title="person.name">
+                          {{ person.name }}
+                        </div>
+                        <span v-if="person.isSelf" class="vote-self-badge">
+                          {{ t("vote.selfBadge") }}
                         </span>
-                        <el-icon
-                          v-if="isTagVotedByMe(person.key, tag.id)"
-                          class="vote-tag-option-check"
+                      </div>
+
+                      <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
+                      <div class="vote-tag-options">
+                        <button
+                          v-for="tag in voteTags"
+                          :key="tag.id"
+                          type="button"
+                          class="vote-tag-option"
+                          :class="{
+                            'is-active': isTagVotedByMe(person.key, tag.id),
+                            'is-locked':
+                              isTagOptionLocked(person.key, tag.id) ||
+                              isSavingTarget(person.key)
+                          }"
+                          :disabled="!canVote || isSavingTarget(person.key)"
+                          :aria-pressed="isTagVotedByMe(person.key, tag.id)"
+                          @click="toggleTagVote(person, tag)"
                         >
-                          <Check />
-                        </el-icon>
-                      </button>
-                    </div>
-                  </article>
-                </div>
-              </section>
+                          <i
+                            class="vote-tag-dot"
+                            :class="`vote-tag-dot--${tag.type}`"
+                          ></i>
+                          <span class="vote-tag-option-name">
+                            {{ tagName(tag.id) }}
+                          </span>
+                          <el-icon
+                            v-if="isTagVotedByMe(person.key, tag.id)"
+                            class="vote-tag-option-check"
+                          >
+                            <Check />
+                          </el-icon>
+                        </button>
+                      </div>
+                    </article>
+                  </div>
+                </section>
+              </div>
             </section>
           </div>
         </template>
@@ -920,8 +922,14 @@ onMounted(loadVoteData);
   }
 
   .vote-page .vote-board-col {
+    height: auto;
+    max-height: none;
     padding: 12px;
     border-radius: 14px;
+  }
+
+  .vote-page .vote-board-body {
+    overflow: visible;
   }
 
   .vote-page .vote-board-col .vote-grid {
@@ -1274,7 +1282,10 @@ onMounted(loadVoteData);
 }
 
 .vote-board-col {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
+  height: clamp(380px, calc(100vh - 400px), 820px);
   padding: 14px;
   background: #f8f9fc;
   border: 1px solid #eef0f6;
@@ -1283,12 +1294,37 @@ onMounted(loadVoteData);
 
 .vote-board-head {
   display: flex;
+  flex: none;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
   padding-bottom: 10px;
   margin-bottom: 12px;
   border-bottom: 1px solid #e8ebf2;
+}
+
+/* 分栏内容区：卡片内滚动，页面不随人员数量变长 */
+.vote-board-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-right: 4px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #d6dcf0 transparent;
+}
+
+.vote-board-body::-webkit-scrollbar {
+  width: 6px;
+}
+
+.vote-board-body::-webkit-scrollbar-thumb {
+  background: #d6dcf0;
+  border-radius: 999px;
+}
+
+.vote-board-body::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .vote-board-title {
