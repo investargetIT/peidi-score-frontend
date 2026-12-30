@@ -129,7 +129,7 @@
           </el-empty>
         </div>
 
-        <div v-else-if="visibleGroups.length === 0" class="vote-empty">
+        <div v-else-if="visibleColumns.length === 0" class="vote-empty">
           <el-empty
             :description="onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')"
           />
@@ -150,6 +150,9 @@
               </header>
 
               <div class="vote-board-body">
+                <div v-if="column.groups.length === 0" class="vote-board-empty">
+                  {{ boardEmptyText }}
+                </div>
                 <section
                   v-for="group in column.groups"
                   :key="group.key"
@@ -761,43 +764,48 @@ const matchName = (name: string, term: string) => {
   return !!(result && result.length);
 };
 
-const visibleGroups = computed(() => {
-  const term = keyword.value.trim().toLowerCase();
-  const selected = deptGroups.value.filter(
+/** 当前部门筛选范围下的分组（不受搜索 / 只看我已贴影响，保证搜索无结果时部门分栏仍展示） */
+const scopeGroups = computed(() =>
+  deptGroups.value.filter(
     group => activeDept.value === "all" || group.key === activeDept.value
-  );
-  return selected
-    .map(group => ({
-      ...group,
-      people: group.people.filter(
-        person =>
-          (!onlyVoted.value || personHasMyVote(person.key)) &&
-          (!term || matchName(person.name, term))
-      )
-    }))
-    .filter(group => group.people.length > 0);
-});
+  )
+);
 
 /** 顶层分组分栏：前台（左）/ 中台（中）/ 后台（右）/ 集团管理中心 … */
 const visibleColumns = computed(() => {
+  const term = keyword.value.trim().toLowerCase();
   const columns: Array<{
     key: string;
     label: string;
     count: number;
     groups: DeptGroup[];
   }> = [];
-  visibleGroups.value.forEach(group => {
+  scopeGroups.value.forEach(group => {
+    const matchedPeople = group.people.filter(
+      person =>
+        (!onlyVoted.value || personHasMyVote(person.key)) &&
+        (!term || matchName(person.name, term))
+    );
     const topGroup = group.topGroup || OTHER_TOP_GROUP;
     let column = columns.find(item => item.key === topGroup);
     if (!column) {
       column = { key: topGroup, label: topGroup, count: 0, groups: [] };
       columns.push(column);
     }
-    column.groups.push(group);
-    column.count += group.people.length;
+    column.count += matchedPeople.length;
+    if (matchedPeople.length > 0) {
+      column.groups.push({ ...group, people: matchedPeople });
+    }
   });
   return columns.sort((a, b) => topGroupRank(a.key) - topGroupRank(b.key));
 });
+
+/** 分栏内无匹配成员时的提示文案 */
+const boardEmptyText = computed(() =>
+  onlyVoted.value && myVotedPeopleCount.value === 0
+    ? t("vote.emptyMyVotes")
+    : t("vote.empty")
+);
 
 /** 部门下拉「全部」选项文案 */
 const allDeptOptionLabel = computed(
@@ -1633,9 +1641,22 @@ onMounted(loadVoteData);
   white-space: nowrap;
 }
 
+.vote-tag-option.is-active .vote-tag-dot {
+  display: none;
+}
+
 .vote-tag-option-check {
   flex: none;
+  font-size: 12px;
+}
+
+/* 分栏内无匹配成员提示 */
+.vote-board-empty {
+  padding: 28px 8px;
   font-size: 13px;
+  line-height: 1.6;
+  color: #b0b6c3;
+  text-align: center;
 }
 
 /* 当前账号无贴标签资格提示 */
