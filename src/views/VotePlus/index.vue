@@ -295,7 +295,7 @@
     </main>
 
     <footer class="pvote-footer">
-      {{ new Date().getFullYear() }} 佩蒂股份 · 文化标签投票
+      {{ new Date().getFullYear() }} 佩蒂股份
     </footer>
   </div>
 </template>
@@ -330,6 +330,7 @@ import {
 import VoteTagManage from "./VoteTagManage.vue";
 import {
   DEPT_SORT_RULES,
+  EMPLOYEE_DEPT_OVERRIDES,
   HIDDEN_DEPT_KEYWORDS,
   HIDDEN_EMPLOYEE_NAMES,
   KEEP_NAMES_IN_HIDDEN_DEPT,
@@ -413,6 +414,18 @@ const normalizeEmployeeName = (name?: string) =>
     })
     .join("")
     .trim();
+
+/** 虚拟部门（员工部门映射定制）deptId 前缀 */
+const CUSTOM_DEPT_PREFIX = "__custom_dept__:";
+
+/** 查找员工的自定义部门映射（见 config.ts 的 EMPLOYEE_DEPT_OVERRIDES） */
+const getEmployeeDeptOverride = (name?: string) => {
+  const normalized = normalizeEmployeeName(name);
+  if (!normalized) return undefined;
+  return EMPLOYEE_DEPT_OVERRIDES.find(
+    item => normalizeEmployeeName(item.name) === normalized
+  );
+};
 
 /** 隐藏部门中需要保留展示的员工（支持空白/零宽差异与包含匹配） */
 const isKeptHiddenEmployee = (name?: string) => {
@@ -746,6 +759,8 @@ const applyCandidatesData = (
   const avatarSources: unknown[] = [];
   const nextPeople: VotePerson[] = [];
   const countMap = new Map<string, number>();
+  /** 虚拟部门 deptId → 顶层分组（自定义部门映射，兜底生成部门条目时使用） */
+  const customDeptTopGroup = new Map<string, string>();
   candidates.forEach((emp: any, index: number) => {
     const name = emp?.fullName || emp?.name || "";
     // 按姓名排除的账号（如「外包设计」）不展示
@@ -757,13 +772,28 @@ const applyCandidatesData = (
     ) {
       return;
     }
-    const rawDeptId =
+    const empDeptId =
       emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
         ? String(emp.deptId)
         : "";
-    const info = rawDeptId
-      ? deptMetaMap.get(rawDeptId) || resolveDeptInfo(rawDeptId, emp?.deptName)
-      : resolveDeptInfo("", emp?.deptName);
+    // 员工部门映射定制（如钉钉组织树里不存在的虚拟部门）：优先于接口部门
+    const deptOverride = getEmployeeDeptOverride(name);
+    const rawDeptId = deptOverride
+      ? `${CUSTOM_DEPT_PREFIX}${deptOverride.topGroup}:${deptOverride.deptName}`
+      : empDeptId;
+    if (deptOverride) {
+      customDeptTopGroup.set(rawDeptId, deptOverride.topGroup);
+    }
+    const info = deptOverride
+      ? {
+          name: deptOverride.deptName,
+          topGroup: deptOverride.topGroup,
+          hidden: false
+        }
+      : empDeptId
+        ? deptMetaMap.get(empDeptId) ||
+          resolveDeptInfo(empDeptId, emp?.deptName)
+        : resolveDeptInfo("", emp?.deptName);
 
     // 隐藏部门只过滤员工：保留名单内的人仍挂在原部门下（部门不丢）
     if (info.hidden && !isKeptHiddenEmployee(name)) return;
@@ -811,7 +841,9 @@ const applyCandidatesData = (
     if (deptEntries.some(item => item.deptId === person.deptId)) return;
     const count = countMap.get(person.deptId) || 0;
     if (!count) return;
-    const topGroup = resolveDeptInfo(person.deptId, person.deptName).topGroup;
+    const topGroup =
+      customDeptTopGroup.get(person.deptId) ||
+      resolveDeptInfo(person.deptId, person.deptName).topGroup;
     deptEntries.push({
       deptId: person.deptId,
       deptName: person.deptName || t("vote.unassignedDept"),

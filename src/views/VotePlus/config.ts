@@ -41,3 +41,16 @@ export const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞"];
 export const DEPT_SORT_RULES: Array<{ before: string; after: string }> = [
   { before: "集团战略部", after: "集团战略部 / AAT孵化项目组" }
 ];
+
+/**
+ * 员工部门映射定制（覆盖接口返回的部门归属，用于钉钉组织树里不存在的虚拟部门）
+ * - name：员工姓名（与接口 fullName 一致，匹配时会去空白/零宽字符）
+ * - topGroup：归属的顶层分栏（必须是 TOP_GROUP_ORDER 之一）
+ * - deptName：分栏内展示的部门名称（不带顶层前缀）
+ * 相同 topGroup + deptName 的员工会归入同一个部门分组；离开原部门后原部门人数自动重算。
+ */
+export const EMPLOYEE_DEPT_OVERRIDES: Array<{
+  name: string;
+  topGroup: string;
+  deptName: string;
+}> = [{ name: "李玉伟", topGroup: "集团管理中心", deptName: "集团研发中心" }];
