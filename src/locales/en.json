@@ -373,6 +373,7 @@
     "noVotePermission": "Tagging is not available for your account.",
     "peopleCount": "{count} people",
     "unassignedDept": "Unassigned",
+    "otherMembers": "Others",
     "allMembers": "All Members",
     "empty": "No matching members",
     "emptyMyVotes": "You haven’t tagged anyone yet",

@@ -373,6 +373,7 @@
     "noVotePermission": "当前账号不在可贴标签范围内，暂时无法参与",
     "peopleCount": "{count} 人",
     "unassignedDept": "未分配部门",
+    "otherMembers": "其他成员",
     "allMembers": "全部成员",
     "empty": "没有匹配的成员",
     "emptyMyVotes": "你还没有贴过任何标签",

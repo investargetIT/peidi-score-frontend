@@ -69,12 +69,19 @@
               class="vote-dept-select"
               popper-class="vote-dept-popper"
             >
-              <el-option
-                v-for="option in deptOptions"
-                :key="option.key"
-                :label="option.label"
-                :value="option.key"
-              />
+              <el-option :label="allDeptOptionLabel" value="all" />
+              <el-option-group
+                v-for="group in deptOptionGroups"
+                :key="group.label"
+                :label="group.label"
+              >
+                <el-option
+                  v-for="option in group.options"
+                  :key="option.key"
+                  :label="option.label"
+                  :value="option.key"
+                />
+              </el-option-group>
             </el-select>
           </div>
           <label class="vote-only-voted" :class="{ 'is-active': onlyVoted }">
@@ -129,82 +136,99 @@
         </div>
 
         <template v-else>
-          <section
-            v-for="group in visibleGroups"
-            :key="group.key"
-            class="vote-dept"
-          >
-            <header class="vote-dept-head">
-              <div class="vote-dept-name">{{ group.name }}</div>
-              <div class="vote-dept-meta">
-                <span class="vote-dept-count">
-                  {{ t("vote.peopleCount", { count: group.people.length }) }}
+          <div class="vote-board">
+            <section
+              v-for="column in visibleColumns"
+              :key="column.key"
+              class="vote-board-col"
+            >
+              <header class="vote-board-head">
+                <span class="vote-board-title">{{ column.label }}</span>
+                <span class="vote-board-count">
+                  {{ t("vote.peopleCount", { count: column.count }) }}
                 </span>
-              </div>
-            </header>
+              </header>
 
-            <div class="vote-grid">
-              <article
-                v-for="person in group.people"
-                :key="person.key"
-                class="vote-person"
-                :class="{ 'is-voted': personHasMyVote(person.key) }"
+              <section
+                v-for="group in column.groups"
+                :key="group.key"
+                class="vote-dept"
               >
-                <div class="vote-person-top">
-                  <div class="vote-avatar-wrap">
-                    <span class="vote-avatar-ring">
-                      <el-avatar
-                        :size="40"
-                        :src="person.avatar || Avatar"
-                        class="vote-avatar"
-                      >
-                        {{ person.name.slice(-2) }}
-                      </el-avatar>
+                <header class="vote-dept-head">
+                  <div class="vote-dept-name">{{ group.name }}</div>
+                  <div class="vote-dept-meta">
+                    <span class="vote-dept-count">
+                      {{
+                        t("vote.peopleCount", { count: group.people.length })
+                      }}
                     </span>
                   </div>
-                  <div class="vote-person-name" :title="person.name">
-                    {{ person.name }}
-                  </div>
-                  <span v-if="person.isSelf" class="vote-self-badge">
-                    {{ t("vote.selfBadge") }}
-                  </span>
-                </div>
+                </header>
 
-                <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
-                <div class="vote-tag-options">
-                  <button
-                    v-for="tag in voteTags"
-                    :key="tag.id"
-                    type="button"
-                    class="vote-tag-option"
-                    :class="{
-                      'is-active': isTagVotedByMe(person.key, tag.id),
-                      'is-locked':
-                        isTagOptionLocked(person.key, tag.id) ||
-                        isSavingTarget(person.key)
-                    }"
-                    :disabled="!canVote || isSavingTarget(person.key)"
-                    :aria-pressed="isTagVotedByMe(person.key, tag.id)"
-                    @click="toggleTagVote(person, tag)"
+                <div class="vote-grid">
+                  <article
+                    v-for="person in group.people"
+                    :key="person.key"
+                    class="vote-person"
+                    :class="{ 'is-voted': personHasMyVote(person.key) }"
                   >
-                    <i
-                      class="vote-tag-dot"
-                      :class="`vote-tag-dot--${tag.type}`"
-                    ></i>
-                    <span class="vote-tag-option-name">
-                      {{ tagName(tag.id) }}
-                    </span>
-                    <el-icon
-                      v-if="isTagVotedByMe(person.key, tag.id)"
-                      class="vote-tag-option-check"
-                    >
-                      <Check />
-                    </el-icon>
-                  </button>
+                    <div class="vote-person-top">
+                      <div class="vote-avatar-wrap">
+                        <span class="vote-avatar-ring">
+                          <el-avatar
+                            :size="40"
+                            :src="person.avatar || Avatar"
+                            class="vote-avatar"
+                          >
+                            {{ person.name.slice(-2) }}
+                          </el-avatar>
+                        </span>
+                      </div>
+                      <div class="vote-person-name" :title="person.name">
+                        {{ person.name }}
+                      </div>
+                      <span v-if="person.isSelf" class="vote-self-badge">
+                        {{ t("vote.selfBadge") }}
+                      </span>
+                    </div>
+
+                    <!-- 文化标签：点击即贴（再点取消），每人最多选 2 项 -->
+                    <div class="vote-tag-options">
+                      <button
+                        v-for="tag in voteTags"
+                        :key="tag.id"
+                        type="button"
+                        class="vote-tag-option"
+                        :class="{
+                          'is-active': isTagVotedByMe(person.key, tag.id),
+                          'is-locked':
+                            isTagOptionLocked(person.key, tag.id) ||
+                            isSavingTarget(person.key)
+                        }"
+                        :disabled="!canVote || isSavingTarget(person.key)"
+                        :aria-pressed="isTagVotedByMe(person.key, tag.id)"
+                        @click="toggleTagVote(person, tag)"
+                      >
+                        <i
+                          class="vote-tag-dot"
+                          :class="`vote-tag-dot--${tag.type}`"
+                        ></i>
+                        <span class="vote-tag-option-name">
+                          {{ tagName(tag.id) }}
+                        </span>
+                        <el-icon
+                          v-if="isTagVotedByMe(person.key, tag.id)"
+                          class="vote-tag-option-check"
+                        >
+                          <Check />
+                        </el-icon>
+                      </button>
+                    </div>
+                  </article>
                 </div>
-              </article>
-            </div>
-          </section>
+              </section>
+            </section>
+          </div>
         </template>
       </div>
     </template>
@@ -226,7 +250,8 @@ import {
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
 import { message } from "@/utils/message";
-import { getFileDownLoadPath } from "@/api/pmApi";
+import { getDeptTree, getFileDownLoadPath } from "@/api/pmApi";
+import { buildDeptPathMap } from "@/utils/dept";
 import { canAccessVoteAdmin } from "@/utils/permissionSettings";
 import {
   getMyVoteTags,
@@ -245,6 +270,19 @@ const isVoteAdmin = ref(canAccessVoteAdmin());
 
 /** 服务端部门分组兜底 id（未匹配到部门） */
 const UNASSIGNED_DEPT_ID = "UNASSIGNED";
+
+/** 顶层分组顺序：投票页按「前台（左）→ 中台（中）→ 后台（右）→ 集团管理中心」分栏展示 */
+const TOP_GROUP_ORDER = ["前台", "中台", "后台", "集团管理中心"];
+const OTHER_TOP_GROUP = "其他";
+
+/**
+ * 部门展示规则（前端过滤）：
+ * - 部门路径命中 HIDDEN_DEPT_KEYWORDS 的整个部门（含下属组，如「仓储」「乐佩」及其客户组）不展示；
+ * - KEEP_NAMES_IN_HIDDEN_DEPT 中的员工即使所在部门被隐藏也保留展示，归入「其他成员」分组。
+ */
+const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
+const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎"];
+const OTHER_MEMBERS_KEY_PREFIX = "__other__:";
 
 type VoteTagType = "primary" | "success" | "warning" | "danger" | "info";
 
@@ -282,11 +320,20 @@ interface VotePerson {
   isSelf: boolean;
 }
 
+interface VoteDeptOptionWithTop extends VoteDeptOption {
+  /** 顶层分组：前台 / 中台 / 后台 / 集团管理中心 / 其他 */
+  topGroup: string;
+  /** 原始排序（接口 departments 顺序） */
+  order: number;
+}
+
 interface DeptGroup {
   key: string;
   /** 部门完整路径（上级 / 部门） */
   name: string;
-  /** 分组顺序，与接口 departments 顺序一致 */
+  /** 顶层分组：前台 / 中台 / 后台 / 集团管理中心 / 其他 */
+  topGroup: string;
+  /** 分组顺序（按顶层分组 + departments 顺序） */
   order: number;
   people: VotePerson[];
 }
@@ -407,8 +454,10 @@ const activeDept = ref("all");
 const onlyVoted = ref(false);
 const candidateCount = ref(0);
 const deptCount = ref(0);
-const departments = ref<VoteDeptOption[]>([]);
+const departments = ref<VoteDeptOptionWithTop[]>([]);
 const people = ref<VotePerson[]>([]);
+/** deptId → 部门组织树完整路径（来自 /attendance/dept/tree） */
+const deptPathMap = ref<Map<string, string[]>>(new Map());
 
 /** 解析头像地址（兼容直接 URL 与历史 JSON 数组格式） */
 const resolveAvatar = async (raw: unknown): Promise<string> => {
@@ -430,9 +479,58 @@ const resolveAvatar = async (raw: unknown): Promise<string> => {
   }
 };
 
+const topGroupRank = (group: string) => {
+  const index = TOP_GROUP_ORDER.indexOf(group);
+  return index === -1 ? TOP_GROUP_ORDER.length : index;
+};
+
+/** 分栏展示时去掉部门路径中的顶层前缀（如「前台 / 哈宠 / 设计」→「哈宠 / 设计」） */
+const stripTopGroupName = (name: string, topGroup: string) => {
+  if (!TOP_GROUP_ORDER.includes(topGroup)) return name;
+  const prefix = `${topGroup} / `;
+  return name.startsWith(prefix) ? name.slice(prefix.length) : name;
+};
+
+/** 依据部门树路径（缺失时退回接口 deptName）解析部门展示名 / 顶层分组 / 是否隐藏 */
+const resolveDeptInfo = (deptId: string, fallbackName?: string) => {
+  const chain = deptId ? deptPathMap.value.get(deptId) : undefined;
+  let segments: string[] = [];
+  if (chain && chain.length) {
+    segments = chain;
+  } else if (fallbackName) {
+    segments = String(fallbackName)
+      .split("/")
+      .map(part => part.trim())
+      .filter(Boolean);
+  }
+  const name = segments.length
+    ? segments.join(" / ")
+    : String(fallbackName || "");
+  const first = segments[0] || "";
+  const topGroup = TOP_GROUP_ORDER.includes(first) ? first : OTHER_TOP_GROUP;
+  const hidden = segments.some(segment =>
+    HIDDEN_DEPT_KEYWORDS.some(keyword => segment.includes(keyword))
+  );
+  return { name, topGroup, hidden };
+};
+
+/** 拉取部门组织树并转换为 deptId → 路径映射（公开接口，失败降级为空 map） */
+const fetchDeptTreeMapping = async (): Promise<Map<string, string[]>> => {
+  try {
+    const res: any = await getDeptTree();
+    const tree = Array.isArray(res?.data)
+      ? res.data
+      : Array.isArray(res)
+        ? res
+        : [];
+    return buildDeptPathMap(tree);
+  } catch (error) {
+    console.warn("获取部门组织架构失败，投票页退回接口 deptName 解析:", error);
+    return new Map();
+  }
+};
+
 const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
-  candidateCount.value = Number(data?.candidateCount) || 0;
-  deptCount.value = Number(data?.deptCount) || 0;
   // 缺省视为可贴；接口明确 canVote=false 时禁用贴标签
   canVote.value = data?.canVote !== false;
   // 后端 hrAdmin 白名单同样可进入「投票管理」
@@ -445,30 +543,104 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
     }));
   }
 
-  departments.value = Array.isArray(data?.departments)
-    ? data.departments.map((dept: any) => ({
-        deptId: String(dept?.deptId ?? UNASSIGNED_DEPT_ID),
-        deptName: dept?.deptName || "",
-        count: Number(dept?.count) || 0
-      }))
+  // 1) 解析接口 departments 的展示名 / 顶层分组 / 隐藏标记
+  const rawDepartments: any[] = Array.isArray(data?.departments)
+    ? data.departments
     : [];
+  const deptMetaMap = new Map<
+    string,
+    { name: string; topGroup: string; hidden: boolean; order: number }
+  >();
+  rawDepartments.forEach((dept: any, index: number) => {
+    const deptId = String(dept?.deptId ?? "");
+    if (!deptId) return;
+    const info = resolveDeptInfo(deptId, dept?.deptName);
+    deptMetaMap.set(deptId, { ...info, order: index });
+  });
 
+  // 2) 过滤候选人：隐藏部门整组剔除，仅保留指定员工（归入「其他成员」分组）
   const candidates = Array.isArray(data?.candidates) ? data.candidates : [];
   const avatarSources: unknown[] = [];
-  people.value = candidates.map((emp: any, index: number) => {
+  const nextPeople: VotePerson[] = [];
+  const countMap = new Map<string, number>();
+  const otherMembersTopGroup = new Map<string, string>();
+  candidates.forEach((emp: any, index: number) => {
+    const name = emp?.fullName || emp?.name || "";
+    const rawDeptId =
+      emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
+        ? String(emp.deptId)
+        : "";
+    const info = rawDeptId
+      ? deptMetaMap.get(rawDeptId) || resolveDeptInfo(rawDeptId, emp?.deptName)
+      : resolveDeptInfo("", emp?.deptName);
+
+    let deptId = rawDeptId || UNASSIGNED_DEPT_ID;
+    let deptName = info.name;
+    if (info.hidden) {
+      if (!KEEP_NAMES_IN_HIDDEN_DEPT.includes(name.trim())) return;
+      deptId = `${OTHER_MEMBERS_KEY_PREFIX}${info.topGroup}`;
+      deptName = t("vote.otherMembers");
+      otherMembersTopGroup.set(deptId, info.topGroup);
+    } else if (!deptName) {
+      deptName = t("vote.unassignedDept");
+    }
+
+    countMap.set(deptId, (countMap.get(deptId) || 0) + 1);
     avatarSources.push(emp?.avatarUrl);
-    return {
+    nextPeople.push({
       key: String(emp?.userId ?? emp?.id ?? emp?.fullName ?? `emp-${index}`),
-      name: emp?.fullName || emp?.name || "",
-      deptId:
-        emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
-          ? String(emp.deptId)
-          : UNASSIGNED_DEPT_ID,
-      deptName: emp?.deptName || "",
+      name,
+      deptId,
+      deptName,
       avatar: "",
       isSelf: !!emp?.isSelf
-    };
+    });
   });
+  people.value = nextPeople;
+
+  // 3) 生成展示用部门列表：剔除隐藏 / 无人部门，补充「其他成员」分组，按顶层分组排序
+  const deptEntries: VoteDeptOptionWithTop[] = [];
+  rawDepartments.forEach((dept: any, index: number) => {
+    const deptId = String(dept?.deptId ?? "");
+    if (!deptId) return;
+    const meta = deptMetaMap.get(deptId);
+    if (!meta || meta.hidden) return;
+    const count = countMap.get(deptId) || 0;
+    if (!count) return;
+    deptEntries.push({
+      deptId,
+      deptName: stripTopGroupName(
+        meta.name || dept?.deptName || t("vote.unassignedDept"),
+        meta.topGroup
+      ),
+      count,
+      topGroup: meta.topGroup,
+      order: index
+    });
+  });
+  // 候选人里存在但接口 departments 未返回的部门（如「其他成员」分组），兜底补齐
+  nextPeople.forEach(person => {
+    if (deptEntries.some(item => item.deptId === person.deptId)) return;
+    const count = countMap.get(person.deptId) || 0;
+    if (!count) return;
+    const topGroup =
+      otherMembersTopGroup.get(person.deptId) ||
+      resolveDeptInfo(person.deptId, person.deptName).topGroup;
+    deptEntries.push({
+      deptId: person.deptId,
+      deptName: person.deptName || t("vote.unassignedDept"),
+      count,
+      topGroup,
+      order: Number.MAX_SAFE_INTEGER
+    });
+  });
+  deptEntries.sort(
+    (a, b) =>
+      topGroupRank(a.topGroup) - topGroupRank(b.topGroup) || a.order - b.order
+  );
+  departments.value = deptEntries;
+  candidateCount.value = nextPeople.length;
+  deptCount.value = deptEntries.length;
 
   // 头像异步补齐，不阻塞成员列表展示；限制并发避免瞬间打爆下载接口
   const AVATAR_CONCURRENCY = 8;
@@ -495,10 +667,12 @@ const loadVoteData = async () => {
   loading.value = true;
   loadError.value = false;
   try {
-    const [candidatesRes, mineRes]: any[] = await Promise.all([
+    const [candidatesRes, mineRes, pathMap]: any[] = await Promise.all([
       getVoteCandidates(),
-      getMyVoteTags()
+      getMyVoteTags(),
+      fetchDeptTreeMapping()
     ]);
+    deptPathMap.value = pathMap instanceof Map ? pathMap : new Map();
     if (candidatesRes?.code !== 200) {
       throw new Error(candidatesRes?.msg || t("vote.loadFailed"));
     }
@@ -524,11 +698,18 @@ const loadVoteData = async () => {
 //#region 按部门分组 + 搜索
 const buildDeptGroups = (
   list: VotePerson[],
-  deptList: VoteDeptOption[]
+  deptList: VoteDeptOptionWithTop[]
 ): DeptGroup[] => {
-  const meta = new Map<string, { name: string; order: number }>();
+  const meta = new Map<
+    string,
+    { name: string; order: number; topGroup: string }
+  >();
   deptList.forEach((dept, index) => {
-    meta.set(dept.deptId, { name: dept.deptName, order: index });
+    meta.set(dept.deptId, {
+      name: dept.deptName,
+      order: index,
+      topGroup: dept.topGroup || OTHER_TOP_GROUP
+    });
   });
   const groups = new Map<string, DeptGroup>();
 
@@ -539,6 +720,7 @@ const buildDeptGroups = (
       groups.set(groupKey, {
         key: groupKey,
         name: deptMeta?.name || person.deptName || t("vote.unassignedDept"),
+        topGroup: deptMeta?.topGroup || OTHER_TOP_GROUP,
         order: deptMeta?.order ?? Number.MAX_SAFE_INTEGER,
         people: []
       });
@@ -594,24 +776,57 @@ const visibleGroups = computed(() => {
     .filter(group => group.people.length > 0);
 });
 
-/** 部门下拉选项：使用接口返回的 departments（含人数） */
-const deptOptions = computed(() => [
-  {
-    key: "all",
-    label: `${t("vote.allDepts")} · ${t("vote.peopleCount", {
+/** 顶层分组分栏：前台（左）/ 中台（中）/ 后台（右）/ 集团管理中心 … */
+const visibleColumns = computed(() => {
+  const columns: Array<{
+    key: string;
+    label: string;
+    count: number;
+    groups: DeptGroup[];
+  }> = [];
+  visibleGroups.value.forEach(group => {
+    const topGroup = group.topGroup || OTHER_TOP_GROUP;
+    let column = columns.find(item => item.key === topGroup);
+    if (!column) {
+      column = { key: topGroup, label: topGroup, count: 0, groups: [] };
+      columns.push(column);
+    }
+    column.groups.push(group);
+    column.count += group.people.length;
+  });
+  return columns.sort((a, b) => topGroupRank(a.key) - topGroupRank(b.key));
+});
+
+/** 部门下拉「全部」选项文案 */
+const allDeptOptionLabel = computed(
+  () =>
+    `${t("vote.allDepts")} · ${t("vote.peopleCount", {
       count: candidateCount.value
     })}`
-  },
-  ...departments.value.map(dept => ({
-    key: dept.deptId,
-    label: `${dept.deptName || t("vote.unassignedDept")} · ${t(
-      "vote.peopleCount",
-      {
-        count: dept.count
-      }
-    )}`
-  }))
-]);
+);
+
+/** 部门下拉选项：按前台 / 中台 / 后台等顶层分组成组展示（已过滤隐藏部门，带人数） */
+const deptOptionGroups = computed(() => {
+  const groups: Array<{
+    label: string;
+    options: Array<{ key: string; label: string }>;
+  }> = [];
+  departments.value.forEach(dept => {
+    let group = groups.find(item => item.label === dept.topGroup);
+    if (!group) {
+      group = { label: dept.topGroup, options: [] };
+      groups.push(group);
+    }
+    group.options.push({
+      key: dept.deptId,
+      label: `${dept.deptName || t("vote.unassignedDept")} · ${t(
+        "vote.peopleCount",
+        { count: dept.count }
+      )}`
+    });
+  });
+  return groups;
+});
 //#endregion
 
 onMounted(loadVoteData);
@@ -697,6 +912,20 @@ onMounted(loadVoteData);
 
   .vote-page .vote-dept-name {
     font-size: 15px;
+  }
+
+  .vote-page .vote-board {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .vote-page .vote-board-col {
+    padding: 12px;
+    border-radius: 14px;
+  }
+
+  .vote-page .vote-board-col .vote-grid {
+    grid-template-columns: 1fr;
   }
 
   .vote-page .vote-view-tabs {
@@ -1035,6 +1264,82 @@ onMounted(loadVoteData);
 }
 
 /* ===== 部门分组 ===== */
+
+/* ===== 顶层分栏：前台（左）/ 中台（中）/ 后台（右） ===== */
+.vote-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.vote-board-col {
+  min-width: 0;
+  padding: 14px;
+  background: #f8f9fc;
+  border: 1px solid #eef0f6;
+  border-radius: 16px;
+}
+
+.vote-board-head {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid #e8ebf2;
+}
+
+.vote-board-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #1f2937;
+}
+
+.vote-board-count {
+  padding: 2px 10px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #6366f1;
+  white-space: nowrap;
+  background: #eef2ff;
+  border-radius: 999px;
+}
+
+.vote-board-col .vote-dept {
+  margin-bottom: 16px;
+}
+
+.vote-board-col .vote-dept:last-child {
+  margin-bottom: 0;
+}
+
+.vote-board-col .vote-dept-name {
+  font-size: 14px;
+}
+
+.vote-board-col .vote-dept-name::before {
+  height: 14px;
+}
+
+.vote-board-col .vote-grid {
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: 10px;
+}
+
+.vote-board-col .vote-person {
+  padding: 10px;
+}
+
+.vote-board-col .vote-person-name {
+  font-size: 14px;
+}
+
+.vote-board-col .vote-tag-option {
+  padding: 0 8px;
+}
+
 .vote-dept {
   margin-bottom: 22px;
 }
