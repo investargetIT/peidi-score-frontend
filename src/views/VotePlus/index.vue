@@ -300,7 +300,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
 import {
   ArrowDown,
@@ -312,6 +312,7 @@ import {
   UserFilled
 } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
+import { emitter } from "@/utils/mitt";
 import { clearRememberedCreds, removeToken } from "@/utils/auth";
 import { match } from "pinyin-pro";
 import Avatar from "@/assets/user.jpg";
@@ -349,7 +350,23 @@ const username = computed(() => {
   }
 });
 
-/** 退出登录：清登录态后走统一登录页，重新登录回跳回本独立项目 */
+/** 清理登录态并跳转登录页：钉钉环境走本地 /login 自动免登；普通浏览器走 /login_ → 统一登录门户 */
+const performLogout = () => {
+  localStorage.setItem("pridi-unLoginUrl", "/pvote/index");
+  clearRememberedCreds();
+  removeToken();
+  document.cookie.split(";").forEach(cookie => {
+    document.cookie = cookie
+      .replace(/^ +/, "")
+      .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+  });
+  const isDingTalk = navigator.userAgent.includes("DingTalk");
+  window.location.href = `${window.location.origin}/#/${
+    isDingTalk ? "login" : "login_"
+  }`;
+};
+
+/** 退出登录（用户主动点击，带二次确认） */
 const handleExit = async () => {
   try {
     await ElMessageBox.confirm("确定要退出登录吗？", "提示", {
@@ -357,22 +374,15 @@ const handleExit = async () => {
       cancelButtonText: "取消",
       type: "warning"
     });
-    localStorage.setItem("pridi-unLoginUrl", "/pvote/index");
-    clearRememberedCreds();
-    removeToken();
-    document.cookie.split(";").forEach(cookie => {
-      document.cookie = cookie
-        .replace(/^ +/, "")
-        .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
-    });
-    // 钉钉环境走本地 /login 自动免登；普通浏览器走 /login_ → 统一登录门户
-    const isDingTalk = navigator.userAgent.includes("DingTalk");
-    window.location.href = `${window.location.origin}/#/${
-      isDingTalk ? "login" : "login_"
-    }`;
+    performLogout();
   } catch {
     // 用户取消，不做任何操作
   }
+};
+
+/** token 失效 / 被踢（http 拦截器触发 emitter.emit("logout")）：自动清理并回到登录页 */
+const handleForcedLogout = () => {
+  performLogout();
 };
 
 /** 投票栏目视图：vote=员工贴标签，admin=投票管理（仅管理员可见） */
@@ -1094,7 +1104,14 @@ const deptOptionGroups = computed(() => {
 });
 //#endregion
 
-onMounted(loadVoteData);
+onMounted(() => {
+  emitter.on("logout", handleForcedLogout);
+  loadVoteData();
+});
+
+onBeforeUnmount(() => {
+  emitter.off("logout", handleForcedLogout);
+});
 </script>
 
 <style scoped>
