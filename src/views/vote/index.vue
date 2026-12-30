@@ -296,6 +296,8 @@ const OTHER_TOP_GROUP = "其他";
  */
 const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
 const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁栎"];
+/** 投票页不展示的员工（按姓名精确排除，如「外包设计」账号），任何部门下都不展示 */
+const HIDDEN_EMPLOYEE_NAMES = ["外包设计"];
 const OTHER_MEMBERS_KEY_PREFIX = "__other__:";
 
 type VoteTagType = "primary" | "success" | "warning" | "danger" | "info";
@@ -580,6 +582,8 @@ const applyCandidatesData = (data: Partial<VoteCandidatesData>) => {
   const otherMembersTopGroup = new Map<string, string>();
   candidates.forEach((emp: any, index: number) => {
     const name = emp?.fullName || emp?.name || "";
+    // 按姓名排除的账号（如「外包设计」）不展示
+    if (HIDDEN_EMPLOYEE_NAMES.includes(name.trim())) return;
     const rawDeptId =
       emp?.deptId !== undefined && emp?.deptId !== null && emp?.deptId !== ""
         ? String(emp.deptId)
