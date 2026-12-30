@@ -764,14 +764,9 @@ const matchName = (name: string, term: string) => {
   return !!(result && result.length);
 };
 
-/** 当前部门筛选范围下的分组（不受搜索 / 只看我已贴影响，保证搜索无结果时部门分栏仍展示） */
-const scopeGroups = computed(() =>
-  deptGroups.value.filter(
-    group => activeDept.value === "all" || group.key === activeDept.value
-  )
-);
-
-/** 顶层分组分栏：前台（左）/ 中台（中）/ 后台（右）/ 集团管理中心 … */
+/** 顶层分组分栏：前台（左）/ 中台（中）/ 后台（右）/ 集团管理中心 …
+ *  分栏始终按全部部门生成，部门筛选 / 搜索 / 只看我已贴只过滤成员，
+ *  保证筛选或搜索无结果时几个部门分栏卡片仍然展示。 */
 const visibleColumns = computed(() => {
   const term = keyword.value.trim().toLowerCase();
   const columns: Array<{
@@ -780,12 +775,16 @@ const visibleColumns = computed(() => {
     count: number;
     groups: DeptGroup[];
   }> = [];
-  scopeGroups.value.forEach(group => {
-    const matchedPeople = group.people.filter(
-      person =>
-        (!onlyVoted.value || personHasMyVote(person.key)) &&
-        (!term || matchName(person.name, term))
-    );
+  deptGroups.value.forEach(group => {
+    const inDeptScope =
+      activeDept.value === "all" || group.key === activeDept.value;
+    const matchedPeople = inDeptScope
+      ? group.people.filter(
+          person =>
+            (!onlyVoted.value || personHasMyVote(person.key)) &&
+            (!term || matchName(person.name, term))
+        )
+      : [];
     const topGroup = group.topGroup || OTHER_TOP_GROUP;
     let column = columns.find(item => item.key === topGroup);
     if (!column) {
