@@ -1,82 +1,129 @@
 <template>
   <div :class="{ 'is-mobile': isMobile }">
-    <el-card class="vote-admin-card">
+    <el-card class="vote-admin-card" shadow="never">
       <div class="vote-admin-header">
-        <div class="vote-admin-title">{{ t("voteAdmin.title") }}</div>
+        <div class="vote-admin-title">
+          <span class="vote-admin-title-icon">
+            <el-icon><DataAnalysis /></el-icon>
+          </span>
+          <span>{{ t("voteAdmin.title") }}</span>
+        </div>
+        <div class="vote-admin-stats">
+          <div class="vote-admin-stat">
+            <span class="vote-admin-stat-num">{{ summary.targetCount }}</span>
+            <span class="vote-admin-stat-label">
+              {{ t("voteAdmin.summaryTargets") }}
+            </span>
+          </div>
+          <div class="vote-admin-stat">
+            <span class="vote-admin-stat-num">{{ summary.tagCount }}</span>
+            <span class="vote-admin-stat-label">
+              {{ t("voteAdmin.summaryVotes") }}
+            </span>
+          </div>
+        </div>
       </div>
 
-      <div class="history-sub-bar">
-        <div class="bar-tip">{{ t("voteAdmin.titleTip") }}</div>
+      <div class="vote-admin-tip">
+        <el-icon class="vote-admin-tip-icon"><InfoFilled /></el-icon>
+        <span>{{ t("voteAdmin.titleTip") }}</span>
       </div>
 
-      <el-table
-        v-loading="loading"
-        :data="rows"
-        class="vote-admin-table"
-        header-row-class-name="exchange-header"
-        style="width: 100%"
-      >
-        <template #empty>
-          <div class="vote-admin-empty">{{ t("voteAdmin.empty") }}</div>
-        </template>
-        <el-table-column :label="t('voteAdmin.target')" min-width="160">
-          <template #default="scope">
-            <span class="vote-target-name">{{
-              scope.row.targetName || "-"
-            }}</span>
+      <div class="vote-admin-table-wrap">
+        <el-table
+          v-loading="loading"
+          :data="rows"
+          class="vote-admin-table"
+          header-row-class-name="exchange-header"
+          style="width: 100%"
+        >
+          <template #empty>
+            <el-empty :image-size="64" :description="t('voteAdmin.empty')" />
           </template>
-        </el-table-column>
-        <el-table-column :label="t('voteAdmin.voter')" min-width="200">
-          <template #default="scope">
-            <div class="vote-agg-lines">
-              <div
-                v-for="voter in scope.row.voters"
-                :key="voter.voterKey"
-                class="vote-agg-line vote-voter-name"
-                :title="voter.voterName"
-              >
-                {{ voter.voterName || "-" }}
+          <el-table-column :label="t('voteAdmin.target')" min-width="160">
+            <template #default="scope">
+              <div class="vote-target-cell">
+                <span class="vote-target-avatar">
+                  {{ (scope.row.targetName || "-").slice(0, 1) }}
+                </span>
+                <span class="vote-target-name">
+                  {{ scope.row.targetName || "-" }}
+                </span>
               </div>
-            </div>
-          </template>
-        </el-table-column>
-        <el-table-column :label="t('voteAdmin.tag')" min-width="220">
-          <template #default="scope">
-            <div class="vote-agg-lines">
-              <div
-                v-for="voter in scope.row.voters"
-                :key="voter.voterKey"
-                class="vote-agg-line vote-tag-line"
-                :title="voter.tagText"
-              >
-                {{ voter.tagText }}
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('voteAdmin.voter')" min-width="190">
+            <template #default="scope">
+              <div class="vote-agg-lines">
+                <div
+                  v-for="voter in scope.row.voters"
+                  :key="voter.voterKey"
+                  class="vote-agg-line"
+                  :title="voter.voterName"
+                >
+                  <i class="vote-voter-dot"></i>
+                  <span class="vote-voter-name">
+                    {{ voter.voterName || "-" }}
+                  </span>
+                </div>
               </div>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+            </template>
+          </el-table-column>
+          <el-table-column :label="t('voteAdmin.tag')" min-width="240">
+            <template #default="scope">
+              <div class="vote-agg-lines">
+                <div
+                  v-for="voter in scope.row.voters"
+                  :key="voter.voterKey"
+                  class="vote-agg-line"
+                >
+                  <el-tag
+                    v-for="code in voter.tags"
+                    :key="code"
+                    :type="tagTypeOf(code)"
+                    size="small"
+                    round
+                    effect="light"
+                  >
+                    {{ tagLabelByCode(code) }}
+                  </el-tag>
+                </div>
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
     </el-card>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
+import { DataAnalysis, InfoFilled } from "@element-plus/icons-vue";
 import { getVoteAdminTagPage, type VoteAdminTagRecord } from "@/api/vote";
 
 const { t } = useI18n();
 
 /** 固定标签展示顺序：阳光 → 保鲜 → 担当 → 靠谱 */
 const TAG_ORDER = ["sunny", "fresh", "responsible", "reliable"];
+const TAG_TYPE_MAP: Record<string, TagType> = {
+  sunny: "warning",
+  fresh: "success",
+  responsible: "primary",
+  reliable: "danger"
+};
 /** 全量请求时每页条数（服务端 pageSize 硬上限 100） */
 const FULL_PAGE_SIZE = 100;
+
+type TagType = "primary" | "success" | "warning" | "danger" | "info";
 
 interface VoterTagItem {
   voterKey: string;
   voterName: string;
-  /** 该用户贴的标签文本（顿号分隔） */
-  tagText: string;
+  /** 该用户贴的标签编码（已按固定顺序排序） */
+  tags: string[];
 }
 
 interface TargetRow {
@@ -97,10 +144,23 @@ const tagLabelByCode = (code?: string) => {
   return text === key ? value : text;
 };
 
+const tagTypeOf = (code?: string): TagType =>
+  (code && TAG_TYPE_MAP[code]) || "info";
+
 const tagSortIndex = (code: string) => {
   const index = TAG_ORDER.indexOf(code);
   return index === -1 ? TAG_ORDER.length : index;
 };
+
+/** 顶部统计：被贴人数、贴标签总次数 */
+const summary = computed(() => ({
+  targetCount: rows.value.length,
+  tagCount: rows.value.reduce(
+    (sum, row) =>
+      sum + row.voters.reduce((acc, voter) => acc + voter.tags.length, 0),
+    0
+  )
+}));
 
 /** 全量分页拉取所有贴标签明细（投票为一次性活动，直接取全量后前端聚合） */
 const fetchAllRecords = async (): Promise<VoteAdminTagRecord[]> => {
@@ -164,16 +224,13 @@ const buildRows = (list: VoteAdminTagRecord[]): TargetRow[] => {
   return [...targetMap.entries()]
     .map(([targetKey, target]) => {
       const voters: VoterTagItem[] = [...target.voters.entries()]
-        .map(([voterKey, voter]) => {
-          const tags = [...voter.tags].sort(
+        .map(([voterKey, voter]) => ({
+          voterKey,
+          voterName: voter.voterName,
+          tags: [...voter.tags].sort(
             (a, b) => tagSortIndex(a) - tagSortIndex(b) || a.localeCompare(b)
-          );
-          return {
-            voterKey,
-            voterName: voter.voterName,
-            tagText: tags.map(tagLabelByCode).filter(Boolean).join("、")
-          };
-        })
+          )
+        }))
         .sort(
           (a, b) =>
             a.voterName.localeCompare(b.voterName, "zh-CN") ||
@@ -225,10 +282,11 @@ onBeforeUnmount(() => {
 
 <style lang="scss" scoped>
 .vote-admin-card {
-  padding: 32px 32px 24px;
+  padding: 28px 28px 24px;
   background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 2px 8px 0 #e5e6eb;
+  border: 1px solid #eef0f6;
+  border-radius: 20px;
+  box-shadow: 0 14px 34px -26px rgb(30 41 59 / 45%);
 }
 
 .vote-admin-header {
@@ -241,40 +299,131 @@ onBeforeUnmount(() => {
 }
 
 .vote-admin-title {
-  font-size: 28px;
-  font-weight: 700;
-  color: #303133;
-}
-
-.history-sub-bar {
-  display: flex;
+  display: inline-flex;
+  gap: 10px;
   align-items: center;
-  padding: 14px 18px;
-  margin-bottom: 20px;
-  background: #f7f8fa;
-  border-radius: 10px;
+  font-size: 26px;
+  font-weight: 700;
+  color: #1f2937;
 }
 
-.bar-tip {
-  font-size: 14px;
+.vote-admin-title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  font-size: 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  border-radius: 10px;
+  box-shadow: 0 6px 14px rgb(99 102 241 / 30%);
+}
+
+.vote-admin-stats {
+  display: inline-flex;
+  flex: none;
+  gap: 8px;
+  align-items: center;
+}
+
+.vote-admin-stat {
+  display: inline-flex;
+  gap: 6px;
+  align-items: baseline;
+  padding: 6px 12px;
+  background: #f7f8fc;
+  border-radius: 999px;
+}
+
+.vote-admin-stat-num {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  color: #6366f1;
+}
+
+.vote-admin-stat-label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.vote-admin-tip {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  font-size: 13px;
   line-height: 1.6;
   color: #606266;
+  background: linear-gradient(90deg, #eef2ff 0%, #faf5ff 55%, #fdf2f8 100%);
+  border-radius: 12px;
+}
+
+.vote-admin-tip-icon {
+  flex: none;
+  font-size: 15px;
+  color: #6366f1;
+}
+
+.vote-admin-table-wrap {
+  overflow: hidden;
+  border: 1px solid #eef0f6;
+  border-radius: 14px;
 }
 
 .vote-admin-table {
+  --el-table-border-color: #f0f2f7;
+  --el-table-header-bg-color: #f7f8fc;
+  --el-table-row-hover-bg-color: #f7f9ff;
+
   width: 100%;
   font-size: 14px;
 }
 
-.vote-admin-table :deep(.el-table__cell) {
+.vote-admin-table :deep(thead th.el-table__cell) {
+  padding: 12px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  background: #f7f8fc;
+}
+
+.vote-admin-table :deep(tbody td.el-table__cell) {
+  padding: 12px 16px;
   vertical-align: top;
 }
 
+.vote-target-cell {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 28px;
+}
+
+.vote-target-avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+  border-radius: 50%;
+}
+
 .vote-target-name {
-  display: inline-block;
-  padding-top: 2px;
+  overflow: hidden;
+  font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: #1f2937;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 第二列（贴标签人）与第三列（标签）逐行一一对应 */
@@ -284,32 +433,35 @@ onBeforeUnmount(() => {
 }
 
 .vote-agg-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  height: 28px;
   overflow: hidden;
-  line-height: 26px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.vote-voter-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  background: linear-gradient(135deg, #818cf8, #c084fc);
+  border-radius: 50%;
 }
 
 .vote-voter-name {
-  font-weight: 600;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
   color: #303133;
-}
-
-.vote-tag-line {
-  color: #4f46e5;
-}
-
-.vote-admin-empty {
-  padding: 40px 0;
-  font-size: 16px;
-  color: #888;
-  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ===== 移动端适配 ===== */
 .is-mobile {
   .vote-admin-card {
     padding: 16px 12px 12px;
+    border-radius: 16px;
   }
 
   .vote-admin-header {
@@ -320,21 +472,39 @@ onBeforeUnmount(() => {
     font-size: 20px;
   }
 
-  .history-sub-bar {
-    padding: 12px;
-    margin-bottom: 14px;
+  .vote-admin-title-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    border-radius: 8px;
   }
 
-  .bar-tip {
-    font-size: 13px;
+  .vote-admin-stat {
+    padding: 4px 10px;
+  }
+
+  .vote-admin-stat-num {
+    font-size: 14px;
+  }
+
+  .vote-admin-tip {
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    font-size: 12px;
   }
 
   .vote-admin-table {
     font-size: 13px;
   }
 
-  .vote-agg-line {
-    line-height: 24px;
+  .vote-admin-table :deep(thead th.el-table__cell),
+  .vote-admin-table :deep(tbody td.el-table__cell) {
+    padding: 10px 12px;
+  }
+
+  .vote-agg-line,
+  .vote-target-cell {
+    height: 26px;
   }
 }
 </style>

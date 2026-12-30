@@ -391,6 +391,8 @@
   "voteAdmin": {
     "title": "Vote Management",
     "titleTip": "Grouped by the tagged person: the person, everyone who tagged them, and the tags each voter gave. Visible to HR whitelist only.",
+    "summaryTargets": "Tagged People",
+    "summaryVotes": "Tag Votes",
     "export": "Export Excel",
     "exportFileName": "CultureTagVotes",
     "exportFailed": "Export failed, please try again",

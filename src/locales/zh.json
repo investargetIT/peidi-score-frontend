@@ -391,6 +391,8 @@
   "voteAdmin": {
     "title": "投票管理",
     "titleTip": "按被贴人汇总展示全部文化标签明细：第一列被贴人，第二列所有给 TA 贴标签的人，第三列对应每个人贴的标签。仅 HR 白名单可查看。",
+    "summaryTargets": "被贴人",
+    "summaryVotes": "贴标签次数",
     "export": "导出 Excel",
     "exportFileName": "员工文化标签投票明细",
     "exportFailed": "导出失败，请稍后重试",
