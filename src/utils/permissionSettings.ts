@@ -17,10 +17,11 @@ export const REDEEM_USER_IDS = [
 
 /**
  * 「投票」白名单（userId = 登录后 `dataSource.id`，不是钉钉 userId）。
- * 目前仅沈皓钰可见 / 可访问；后续开放给其他人时，往数组里追加 `"id", // 姓名` 即可。
+ * 目前仅白名单内人员可见 / 可访问；后续开放给其他人时，往数组里追加 `"id", // 姓名` 即可。
  */
 export const VOTE_USER_IDS = [
-  "1926449443739600965" // 沈皓钰
+  "1926449443739600965", // 沈皓钰
+  "1901573877226057730" // 董思萍
 ];
 
 /**
@@ -79,7 +80,7 @@ export const canSwitchRedeemSite = (): boolean => hasModulePermission("redeem");
 
 /**
  * 侧边栏「投票」是否可见 / 可访问。
- * 目前仅白名单内人员（沈皓钰）可见；路由、菜单、守卫会自动跟随。
+ * 目前仅白名单内人员（沈皓钰、董思萍）可见；路由、菜单、守卫会自动跟随。
  * 后续向全员开放时，改成 `true`（或按需扩展到白名单）即可。
  */
 export const canAccessVote = (): boolean => hasModulePermission("vote");
