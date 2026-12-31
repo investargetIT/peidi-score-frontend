@@ -422,6 +422,7 @@
     "firstTime": "First Tagged At",
     "updatedAt": "Updated At",
     "searchPlaceholder": "Search voted person / voter (pinyin supported)",
-    "noMatch": "No matching records"
+    "noMatch": "No matching records",
+    "tagTotal": "{tag} Votes"
   }
 }

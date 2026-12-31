@@ -327,7 +327,7 @@ const buildExportWorkbook = (list: TargetRow[]) => {
   workbook.creator = "Peidi Score System";
   workbook.created = new Date();
 
-  // 列：被投人 / 投票人 / 4 个标签列（阳光、保鲜、担当、靠谱），选中标签的单元格打 ✓
+  // 列：被投人 / 投票人 / 4 个标签勾选列（阳光、保鲜、担当、靠谱）/ 4 个被投人标签票数汇总列
   const sheet = workbook.addWorksheet(t("voteAdmin.sheetDetail"));
   sheet.columns = [
     { header: t("voteAdmin.target"), key: "targetName", width: 18 },
@@ -335,6 +335,11 @@ const buildExportWorkbook = (list: TargetRow[]) => {
     ...TAG_ORDER.map(code => ({
       header: tagLabelByCode(code),
       key: `tag_${code}`,
+      width: 12
+    })),
+    ...TAG_ORDER.map(code => ({
+      header: t("voteAdmin.tagTotal", { tag: tagLabelByCode(code) }),
+      key: `total_${code}`,
       width: 12
     }))
   ];
@@ -345,6 +350,13 @@ const buildExportWorkbook = (list: TargetRow[]) => {
   list.forEach(row => {
     if (!row.voters.length) return;
     const startRow = nextRow;
+    // 该被投人各标签累计票数
+    const tagTotals: Record<string, number> = {};
+    TAG_ORDER.forEach(code => {
+      tagTotals[code] = row.voters.filter(voter =>
+        voter.tags.includes(code)
+      ).length;
+    });
     row.voters.forEach(voter => {
       const rowData: Record<string, any> = {
         targetName: safeCell(row.targetName || "-"),
@@ -352,6 +364,7 @@ const buildExportWorkbook = (list: TargetRow[]) => {
       };
       TAG_ORDER.forEach(code => {
         rowData[`tag_${code}`] = voter.tags.includes(code) ? "✓" : "";
+        rowData[`total_${code}`] = tagTotals[code];
       });
       sheet.addRow(rowData);
       nextRow += 1;
@@ -372,16 +385,20 @@ const buildExportWorkbook = (list: TargetRow[]) => {
   headerRow.height = 24;
 
   // 数据行样式：前两列左对齐，标签列居中；纵向居中
-  const totalColumns = 2 + TAG_ORDER.length;
+  const totalColumns = 2 + TAG_ORDER.length * 2;
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     row.font = { size: 11 };
     row.height = 20;
     for (let col = 1; col <= totalColumns; col++) {
-      row.getCell(col).alignment = {
+      const cell = row.getCell(col);
+      cell.alignment = {
         vertical: "middle",
         horizontal: col <= 2 ? "left" : "center"
       };
+      if (col > 2 + TAG_ORDER.length) {
+        cell.font = { size: 11, bold: true };
+      }
     }
   });
 
@@ -392,6 +409,15 @@ const buildExportWorkbook = (list: TargetRow[]) => {
       vertical: "middle",
       horizontal: "left"
     };
+    // 同一被投人的 4 个标签票数汇总列同样纵向合并
+    TAG_ORDER.forEach((code, index) => {
+      const col = 3 + TAG_ORDER.length + index;
+      sheet.mergeCells(startRow, col, endRow, col);
+      sheet.getCell(startRow, col).alignment = {
+        vertical: "middle",
+        horizontal: "center"
+      };
+    });
   });
 
   // 冻结首行（表头固定）+ 表头默认开启筛选（自动筛选下拉）

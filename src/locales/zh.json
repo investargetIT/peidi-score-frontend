@@ -422,6 +422,7 @@
     "firstTime": "首次投票时间",
     "updatedAt": "更新时间",
     "searchPlaceholder": "搜索被投人 / 投票人（支持拼音）",
-    "noMatch": "没有匹配的记录"
+    "noMatch": "没有匹配的记录",
+    "tagTotal": "{tag}票数"
   }
 }
