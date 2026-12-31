@@ -394,6 +394,13 @@ const buildExportWorkbook = (list: TargetRow[]) => {
     };
   });
 
+  // 冻结首行（表头固定）+ 表头默认开启筛选（自动筛选下拉）
+  sheet.views = [{ state: "frozen", ySplit: 1 }];
+  sheet.autoFilter = {
+    from: { row: 1, column: 1 },
+    to: { row: 1, column: totalColumns }
+  };
+
   // 自适应列宽（上限 50）
   sheet.columns?.forEach(column => {
     let maxLength = 0;
