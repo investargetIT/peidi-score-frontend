@@ -344,12 +344,10 @@ const buildExportWorkbook = (list: TargetRow[]) => {
     }))
   ];
 
-  // 写入数据并记录同一被投人的行区间（导出时合并被投人列）
-  const mergeRanges: Array<{ startRow: number; endRow: number }> = [];
-  let nextRow = 2; // 第 1 行为表头
+  // 每个投票人一行，被投人、标签票数汇总逐行重复（不做单元格合并：
+  // Excel 合并单元格后按被投人筛选只能筛出合并区第一行，会漏掉其他投票人）
   list.forEach(row => {
     if (!row.voters.length) return;
-    const startRow = nextRow;
     // 该被投人各标签累计票数
     const tagTotals: Record<string, number> = {};
     TAG_ORDER.forEach(code => {
@@ -367,10 +365,7 @@ const buildExportWorkbook = (list: TargetRow[]) => {
         rowData[`total_${code}`] = tagTotals[code];
       });
       sheet.addRow(rowData);
-      nextRow += 1;
     });
-    const endRow = nextRow - 1;
-    if (endRow > startRow) mergeRanges.push({ startRow, endRow });
   });
 
   // 表头样式
@@ -400,24 +395,6 @@ const buildExportWorkbook = (list: TargetRow[]) => {
         cell.font = { size: 11, bold: true };
       }
     }
-  });
-
-  // 合并同一被投人的行（第一列），并让被投人纵向居中
-  mergeRanges.forEach(({ startRow, endRow }) => {
-    sheet.mergeCells(startRow, 1, endRow, 1);
-    sheet.getCell(startRow, 1).alignment = {
-      vertical: "middle",
-      horizontal: "left"
-    };
-    // 同一被投人的 4 个标签票数汇总列同样纵向合并
-    TAG_ORDER.forEach((code, index) => {
-      const col = 3 + TAG_ORDER.length + index;
-      sheet.mergeCells(startRow, col, endRow, col);
-      sheet.getCell(startRow, col).alignment = {
-        vertical: "middle",
-        horizontal: "center"
-      };
-    });
   });
 
   // 冻结首行（表头固定）+ 表头默认开启筛选（自动筛选下拉）
