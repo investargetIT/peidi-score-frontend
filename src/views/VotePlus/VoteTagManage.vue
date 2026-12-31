@@ -344,10 +344,12 @@ const buildExportWorkbook = (list: TargetRow[]) => {
     }))
   ];
 
-  // 每个投票人一行，被投人、标签票数汇总逐行重复（不做单元格合并：
-  // Excel 合并单元格后按被投人筛选只能筛出合并区第一行，会漏掉其他投票人）
+  // 每个投票人一行；记录每个被投人的行区间（用于合并被投人/票数列 + 斑马线）
+  const targetBlocks: Array<{ startRow: number; endRow: number }> = [];
+  let nextRow = 2; // 第 1 行为表头
   list.forEach(row => {
     if (!row.voters.length) return;
+    const startRow = nextRow;
     // 该被投人各标签累计票数
     const tagTotals: Record<string, number> = {};
     TAG_ORDER.forEach(code => {
@@ -365,7 +367,9 @@ const buildExportWorkbook = (list: TargetRow[]) => {
         rowData[`total_${code}`] = tagTotals[code];
       });
       sheet.addRow(rowData);
+      nextRow += 1;
     });
+    targetBlocks.push({ startRow, endRow: nextRow - 1 });
   });
 
   // 表头样式
@@ -381,6 +385,21 @@ const buildExportWorkbook = (list: TargetRow[]) => {
 
   // 数据行样式：前两列左对齐，标签列居中；纵向居中
   const totalColumns = 2 + TAG_ORDER.length * 2;
+
+  // 斑马线：按被投人分组交替浅灰底（第 2、4、6… 组），区分相邻被投人区块
+  targetBlocks.forEach(({ startRow, endRow }, blockIndex) => {
+    if (blockIndex % 2 === 0) return;
+    for (let r = startRow; r <= endRow; r++) {
+      const row = sheet.getRow(r);
+      for (let col = 1; col <= totalColumns; col++) {
+        row.getCell(col).fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFF5F7FB" }
+        };
+      }
+    }
+  });
   sheet.eachRow((row, rowNumber) => {
     if (rowNumber === 1) return;
     row.font = { size: 11 };
@@ -397,12 +416,29 @@ const buildExportWorkbook = (list: TargetRow[]) => {
     }
   });
 
-  // 冻结首行（表头固定）+ 表头默认开启筛选（自动筛选下拉）
+  // 合并同一被投人的行：第一列被投人 + 4 个标签票数汇总列，纵向居中
+  targetBlocks.forEach(({ startRow, endRow }) => {
+    if (endRow > startRow) {
+      sheet.mergeCells(startRow, 1, endRow, 1);
+    }
+    sheet.getCell(startRow, 1).alignment = {
+      vertical: "middle",
+      horizontal: "left"
+    };
+    TAG_ORDER.forEach((code, index) => {
+      const col = 3 + TAG_ORDER.length + index;
+      if (endRow > startRow) {
+        sheet.mergeCells(startRow, col, endRow, col);
+      }
+      sheet.getCell(startRow, col).alignment = {
+        vertical: "middle",
+        horizontal: "center"
+      };
+    });
+  });
+
+  // 冻结首行（表头固定）；不做自动筛选（合并单元格会导致按被投人筛选漏行）
   sheet.views = [{ state: "frozen", ySplit: 1 }];
-  sheet.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: totalColumns }
-  };
 
   // 自适应列宽（上限 50）
   sheet.columns?.forEach(column => {
