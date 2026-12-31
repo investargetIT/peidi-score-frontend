@@ -26,6 +26,7 @@
           <el-button
             type="primary"
             round
+            class="vote-admin-export-btn"
             :icon="Download"
             :loading="exporting"
             @click="handleExport"
@@ -35,18 +36,20 @@
         </div>
       </div>
 
-      <div class="vote-admin-tip">
-        <el-icon class="vote-admin-tip-icon"><InfoFilled /></el-icon>
-        <span>{{ t("voteAdmin.titleTip") }}</span>
-      </div>
-
       <div class="vote-admin-toolbar">
         <el-input
-          v-model="keyword"
+          v-model="targetKeyword"
           class="vote-admin-search"
           clearable
           :prefix-icon="Search"
-          :placeholder="t('voteAdmin.searchPlaceholder')"
+          :placeholder="t('voteAdmin.targetPlaceholder')"
+        />
+        <el-input
+          v-model="voterKeyword"
+          class="vote-admin-search"
+          clearable
+          :prefix-icon="Search"
+          :placeholder="t('voteAdmin.voterPlaceholder')"
         />
       </div>
 
@@ -63,7 +66,7 @@
             <el-empty
               :image-size="64"
               :description="
-                keyword.trim() ? t('voteAdmin.noMatch') : t('voteAdmin.empty')
+                isSearching ? t('voteAdmin.noMatch') : t('voteAdmin.empty')
               "
             />
           </template>
@@ -119,12 +122,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import { ElMessage } from "element-plus";
-import {
-  DataAnalysis,
-  Download,
-  InfoFilled,
-  Search
-} from "@element-plus/icons-vue";
+import { DataAnalysis, Download, Search } from "@element-plus/icons-vue";
 import { match } from "pinyin-pro";
 import dayjs from "dayjs";
 import ExcelJS from "exceljs";
@@ -162,8 +160,12 @@ interface TargetRow {
 const loading = ref(false);
 const exporting = ref(false);
 const rows = ref<TargetRow[]>([]);
-// 搜索关键字（匹配被贴人 / 贴标签人，支持拼音与首字母）
-const keyword = ref("");
+// 搜索关键字：被投人 / 投票人分开输入（各自支持拼音与首字母）
+const targetKeyword = ref("");
+const voterKeyword = ref("");
+const isSearching = computed(
+  () => !!(targetKeyword.value.trim() || voterKeyword.value.trim())
+);
 
 const tagLabelByCode = (code?: string) => {
   const value = String(code || "");
@@ -287,18 +289,19 @@ const matchName = (name: string, term: string) => {
   return !!(result && result.length);
 };
 
-/** 搜索过滤后的表格数据：命中被贴人时保留其全部贴标签人，否则按贴标签人过滤 */
+/** 搜索过滤后的表格数据：被投人关键字过滤行，投票人关键字过滤投票人 */
 const visibleRows = computed(() => {
-  const term = keyword.value.trim().toLowerCase();
-  if (!term) return rows.value;
+  const targetTerm = targetKeyword.value.trim().toLowerCase();
+  const voterTerm = voterKeyword.value.trim().toLowerCase();
+  if (!targetTerm && !voterTerm) return rows.value;
   return rows.value
-    .map(row => {
-      const targetMatched = matchName(row.targetName, term);
-      const voters = targetMatched
-        ? row.voters
-        : row.voters.filter(voter => matchName(voter.voterName, term));
-      return { ...row, voters };
-    })
+    .filter(row => !targetTerm || matchName(row.targetName, targetTerm))
+    .map(row => ({
+      ...row,
+      voters: voterTerm
+        ? row.voters.filter(voter => matchName(voter.voterName, voterTerm))
+        : row.voters
+    }))
     .filter(row => row.voters.length > 0);
 });
 
@@ -562,6 +565,24 @@ onBeforeUnmount(() => {
   align-items: center;
 }
 
+/* 导出 Excel 按钮：Excel 专属绿 */
+.vote-admin-export-btn {
+  --el-button-text-color: #fff;
+  --el-button-bg-color: #107c41;
+  --el-button-border-color: #107c41;
+  --el-button-hover-text-color: #fff;
+  --el-button-hover-bg-color: #1a9a55;
+  --el-button-hover-border-color: #1a9a55;
+  --el-button-active-text-color: #fff;
+  --el-button-active-bg-color: #0b5c30;
+  --el-button-active-border-color: #0b5c30;
+  --el-button-disabled-text-color: #fff;
+  --el-button-disabled-bg-color: #8cc7a4;
+  --el-button-disabled-border-color: #8cc7a4;
+
+  font-weight: 600;
+}
+
 .vote-admin-stats {
   display: inline-flex;
   flex: none;
@@ -589,25 +610,6 @@ onBeforeUnmount(() => {
 .vote-admin-stat-label {
   font-size: 12px;
   color: #909399;
-}
-
-.vote-admin-tip {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 12px 16px;
-  margin-bottom: 16px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: #606266;
-  background: linear-gradient(90deg, #eef2ff 0%, #faf5ff 55%, #fdf2f8 100%);
-  border-radius: 12px;
-}
-
-.vote-admin-tip-icon {
-  flex: none;
-  font-size: 15px;
-  color: #6366f1;
 }
 
 .vote-admin-toolbar {
@@ -774,12 +776,6 @@ onBeforeUnmount(() => {
 
   .vote-admin-stat-num {
     font-size: 14px;
-  }
-
-  .vote-admin-tip {
-    padding: 10px 12px;
-    margin-bottom: 12px;
-    font-size: 12px;
   }
 
   .vote-admin-search {

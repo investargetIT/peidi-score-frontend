@@ -55,6 +55,7 @@
         <template v-if="activeView === 'vote'">
           <!-- 顶部渐变头图 -->
           <section class="vote-hero">
+            <span class="vote-hero-sheen" aria-hidden="true"></span>
             <div class="vote-hero-main">
               <h1 class="vote-hero-title">
                 <span class="vote-hero-icon">
@@ -92,18 +93,23 @@
               />
               <div
                 class="vote-dept-filter"
-                :class="{ 'is-filtered': activeDept !== 'all' }"
+                :class="{ 'is-filtered': isDeptFiltered }"
               >
                 <span class="vote-dept-filter-label">
                   <el-icon><OfficeBuilding /></el-icon>
                   <span>{{ t("vote.deptLabel") }}</span>
                 </span>
                 <el-select
-                  v-model="activeDept"
+                  v-model="activeDepts"
                   class="vote-dept-select"
                   popper-class="vote-dept-popper"
+                  multiple
+                  collapse-tags
+                  collapse-tags-tooltip
+                  :max-collapse-tags="1"
+                  clearable
+                  :placeholder="allDeptOptionLabel"
                 >
-                  <el-option :label="allDeptOptionLabel" value="all" />
                   <el-option-group
                     v-for="group in deptOptionGroups"
                     :key="group.label"
@@ -117,6 +123,16 @@
                     />
                   </el-option-group>
                 </el-select>
+                <button
+                  v-if="isDeptFiltered"
+                  class="vote-dept-clear"
+                  type="button"
+                  :title="t('vote.clearDept')"
+                  @click="clearDeptFilter"
+                >
+                  <el-icon><CircleClose /></el-icon>
+                  <span>{{ t("vote.clearDept") }}</span>
+                </button>
               </div>
               <label
                 class="vote-only-voted"
@@ -125,6 +141,24 @@
                 <el-switch v-model="onlyVoted" size="small" />
                 <span>{{
                   t("vote.onlyMyVotes", { count: myVotedPeopleCount })
+                }}</span>
+              </label>
+              <label
+                class="vote-only-voted"
+                :class="{ 'is-active': onlyNotVoted }"
+              >
+                <el-switch v-model="onlyNotVoted" size="small" />
+                <span>{{
+                  t("vote.onlyNotVoted", { count: myNotVotedPeopleCount })
+                }}</span>
+              </label>
+              <label
+                class="vote-only-voted"
+                :class="{ 'is-active': onlyNotFull }"
+              >
+                <el-switch v-model="onlyNotFull" size="small" />
+                <span>{{
+                  t("vote.onlyNotFull", { count: myNotFullPeopleCount })
                 }}</span>
               </label>
             </div>
@@ -167,11 +201,7 @@
             </div>
 
             <div v-else-if="visibleColumns.length === 0" class="vote-empty">
-              <el-empty
-                :description="
-                  onlyVoted ? t('vote.emptyMyVotes') : t('vote.empty')
-                "
-              />
+              <el-empty :description="voteEmptyText" />
             </div>
 
             <template v-else>
@@ -200,7 +230,7 @@
                       v-if="column.groups.length === 0"
                       class="vote-board-empty"
                     >
-                      {{ boardEmptyText }}
+                      {{ voteEmptyText }}
                     </div>
                     <section
                       v-for="group in column.groups"
@@ -296,6 +326,17 @@
     <footer class="pvote-footer">
       {{ new Date().getFullYear() }} 佩蒂股份
     </footer>
+
+    <el-backtop
+      class="pvote-backtop"
+      :right="24"
+      :bottom="24"
+      :visibility-height="240"
+    >
+      <span class="pvote-backtop-btn" :title="t('vote.backToTop')">
+        <el-icon><Top /></el-icon>
+      </span>
+    </el-backtop>
   </div>
 </template>
 
@@ -305,10 +346,12 @@ import { useI18n } from "vue-i18n";
 import {
   ArrowDown,
   Check,
+  CircleClose,
   DataAnalysis,
   Medal,
   OfficeBuilding,
   Search,
+  Top,
   UserFilled
 } from "@element-plus/icons-vue";
 import { ElMessageBox } from "element-plus";
@@ -329,6 +372,7 @@ import {
 } from "@/api/vote";
 import VoteTagManage from "./VoteTagManage.vue";
 import {
+  DEPT_PERSON_ORDER_RULES,
   DEPT_SORT_RULES,
   EMPLOYEE_DEPT_OVERRIDES,
   HIDDEN_DEPT_KEYWORDS,
@@ -617,13 +661,49 @@ const toggleTagVote = async (person: VotePerson, tag: VoteTag) => {
 const loading = ref(true);
 const loadError = ref(false);
 const keyword = ref("");
-const activeDept = ref("all");
-// 只看我已贴：仅展示我已贴过标签的成员
+/** 部门筛选已选部门 ID 列表；空数组 = 全部部门 */
+const activeDepts = ref<string[]>([]);
+const isDeptFiltered = computed(() => activeDepts.value.length > 0);
+const clearDeptFilter = () => {
+  activeDepts.value = [];
+};
+// 只看我已贴 / 只看我没贴 / 只看我没投满（三者互斥）：仅展示对应范围的成员
 const onlyVoted = ref(false);
+const onlyNotVoted = ref(false);
+const onlyNotFull = ref(false);
 const candidateCount = ref(0);
 const deptCount = ref(0);
 const departments = ref<VoteDeptOptionWithTop[]>([]);
 const people = ref<VotePerson[]>([]);
+/** 我还没投过的人数（用于「只看我没投过」筛选与计数） */
+const myNotVotedPeopleCount = computed(
+  () => people.value.filter(person => !personHasMyVote(person.key)).length
+);
+/** 我还没投满（不足最大标签数）的人数（用于「只看我没投满」筛选与计数） */
+const myNotFullPeopleCount = computed(
+  () =>
+    people.value.filter(
+      person => myVotesFor(person.key).length < MAX_TAGS_PER_PERSON
+    ).length
+);
+watch(onlyVoted, value => {
+  if (value) {
+    onlyNotVoted.value = false;
+    onlyNotFull.value = false;
+  }
+});
+watch(onlyNotVoted, value => {
+  if (value) {
+    onlyVoted.value = false;
+    onlyNotFull.value = false;
+  }
+});
+watch(onlyNotFull, value => {
+  if (value) {
+    onlyVoted.value = false;
+    onlyNotVoted.value = false;
+  }
+});
 /** deptId → 部门组织树完整路径（来自 /attendance/dept/tree） */
 const deptPathMap = ref<Map<string, string[]>>(new Map());
 
@@ -679,7 +759,7 @@ const resolveDeptInfo = (deptId: string, fallbackName?: string) => {
   const hidden = segments.some(segment =>
     HIDDEN_DEPT_KEYWORDS.some(keyword => segment.includes(keyword))
   );
-  return { name, topGroup, hidden };
+  return { name, topGroup, hidden, segments };
 };
 
 /** 拉取部门组织树并转换为 deptId → 路径映射（公开接口，失败降级为空 map） */
@@ -758,7 +838,13 @@ const applyCandidatesData = (
     : [];
   const deptMetaMap = new Map<
     string,
-    { name: string; topGroup: string; hidden: boolean; order: number }
+    {
+      name: string;
+      topGroup: string;
+      hidden: boolean;
+      segments: string[];
+      order: number;
+    }
   >();
   rawDepartments.forEach((dept: any, index: number) => {
     const deptId = String(dept?.deptId ?? "");
@@ -830,6 +916,8 @@ const applyCandidatesData = (
 
   // 3) 生成展示用部门列表：剔除隐藏 / 无人部门，补充「其他成员」分组，按顶层分组排序
   const deptEntries: VoteDeptOptionWithTop[] = [];
+  /** deptId → 部门完整路径（含顶层），用于识别父子部门 */
+  const deptChainMap = new Map<string, string[]>();
   rawDepartments.forEach((dept: any, index: number) => {
     const deptId = String(dept?.deptId ?? "");
     if (!deptId) return;
@@ -838,6 +926,7 @@ const applyCandidatesData = (
     // 隐藏部门只保留名单内员工，count>0 时部门分组照常展示
     const count = countMap.get(deptId) || 0;
     if (!count) return;
+    deptChainMap.set(deptId, meta.segments || []);
     deptEntries.push({
       deptId,
       deptName: stripTopGroupName(
@@ -854,9 +943,10 @@ const applyCandidatesData = (
     if (deptEntries.some(item => item.deptId === person.deptId)) return;
     const count = countMap.get(person.deptId) || 0;
     if (!count) return;
+    const personDeptInfo = resolveDeptInfo(person.deptId, person.deptName);
     const topGroup =
-      customDeptTopGroup.get(person.deptId) ||
-      resolveDeptInfo(person.deptId, person.deptName).topGroup;
+      customDeptTopGroup.get(person.deptId) || personDeptInfo.topGroup;
+    deptChainMap.set(person.deptId, personDeptInfo.segments || []);
     deptEntries.push({
       deptId: person.deptId,
       deptName: person.deptName || t("vote.unassignedDept"),
@@ -876,16 +966,89 @@ const applyCandidatesData = (
   });
   const deptHireSortKey = (deptId: string) =>
     deptEarliestHire.get(deptId) || "9999-12-31";
-  deptEntries.sort(
-    (a, b) =>
-      topGroupRank(a.topGroup) - topGroupRank(b.topGroup) ||
-      deptHireSortKey(a.deptId).localeCompare(deptHireSortKey(b.deptId)) ||
-      a.order - b.order
+  // 部门排序：同一部门分支（含未展示的中间父部门）下的部门排在一起，父部门在前；
+  // 排序依据 = 整个部门分支（自身 + 所有后代）中最早的入职日期。
+  // 例：前台 / 传统分销 本身无人不入列表，但 销售一组/销售二组/销售三组 仍按同一父级成组相邻；
+  //     子部门入职更早时，父部门也会排在该分支前面。
+  interface DeptPathNode {
+    path: string;
+    topGroup: string;
+    item: VoteDeptOptionWithTop | null;
+    children: DeptPathNode[];
+    /** 子树内最早入职日期（无则 9999-12-31） */
+    minHire: string;
+  }
+  const pathNodeMap = new Map<string, DeptPathNode>();
+  const getDeptPathNode = (chain: string[]): DeptPathNode => {
+    const pathKey = chain.join(" / ");
+    let node = pathNodeMap.get(pathKey);
+    if (!node) {
+      node = {
+        path: pathKey,
+        topGroup: chain[0] || OTHER_TOP_GROUP,
+        item: null,
+        children: [],
+        minHire: "9999-12-31"
+      };
+      pathNodeMap.set(pathKey, node);
+    }
+    return node;
+  };
+  deptEntries.forEach(item => {
+    const rawChain = deptChainMap.get(item.deptId) || [];
+    const chain =
+      rawChain.length && TOP_GROUP_ORDER.includes(rawChain[0])
+        ? rawChain
+        : [item.topGroup, ...(rawChain.length ? rawChain : [item.deptName])];
+    let parentNode: DeptPathNode | null = null;
+    for (let i = 0; i < chain.length; i++) {
+      const node = getDeptPathNode(chain.slice(0, i + 1));
+      if (parentNode && !parentNode.children.includes(node)) {
+        parentNode.children.push(node);
+      }
+      parentNode = node;
+    }
+    if (parentNode) {
+      parentNode.item = item;
+      parentNode.minHire = deptHireSortKey(item.deptId);
+    }
+  });
+  const rootPathNodes = [...pathNodeMap.values()].filter(
+    node => !node.path.includes(" / ")
   );
-  applyDeptSortRules(deptEntries);
-  departments.value = deptEntries;
+  const calcDeptSubtreeMinHire = (node: DeptPathNode): string => {
+    let min = node.item ? deptHireSortKey(node.item.deptId) : "9999-12-31";
+    node.children.forEach(child => {
+      const childMin = calcDeptSubtreeMinHire(child);
+      if (childMin < min) min = childMin;
+    });
+    node.minHire = min;
+    return min;
+  };
+  rootPathNodes.forEach(node => calcDeptSubtreeMinHire(node));
+  const compareDeptPathNodes = (a: DeptPathNode, b: DeptPathNode) =>
+    topGroupRank(a.topGroup) - topGroupRank(b.topGroup) ||
+    a.minHire.localeCompare(b.minHire) ||
+    (a.item?.order ?? Number.MAX_SAFE_INTEGER) -
+      (b.item?.order ?? Number.MAX_SAFE_INTEGER) ||
+    a.path.localeCompare(b.path, "zh-CN");
+  const flattenDeptPathNodes = (
+    nodes: DeptPathNode[]
+  ): VoteDeptOptionWithTop[] => {
+    const result: VoteDeptOptionWithTop[] = [];
+    [...nodes].sort(compareDeptPathNodes).forEach(node => {
+      if (node.item) result.push(node.item);
+      if (node.children.length) {
+        result.push(...flattenDeptPathNodes(node.children));
+      }
+    });
+    return result;
+  };
+  const sortedDeptEntries = flattenDeptPathNodes(rootPathNodes);
+  applyDeptSortRules(sortedDeptEntries);
+  departments.value = sortedDeptEntries;
   candidateCount.value = nextPeople.length;
-  deptCount.value = deptEntries.length;
+  deptCount.value = sortedDeptEntries.length;
 
   // 头像异步补齐，不阻塞成员列表展示；限制并发避免瞬间打爆下载接口
   const AVATAR_CONCURRENCY = 8;
@@ -949,6 +1112,44 @@ const loadVoteData = async () => {
 //#endregion
 
 //#region 按部门分组 + 搜索
+/**
+ * 应用部门内成员排序定制（config.ts 的 DEPT_PERSON_ORDER_RULES）：
+ * first 名单排最前、last 名单排最后，其余保持默认入职日期排序。
+ */
+const applyPersonOrderRules = (
+  deptName: string,
+  list: VotePerson[]
+): VotePerson[] => {
+  const normalizedDept = normalizeEmployeeName(deptName);
+  const rule = DEPT_PERSON_ORDER_RULES.find(
+    item => normalizeEmployeeName(item.deptName) === normalizedDept
+  );
+  if (!rule) return list;
+
+  const pickByName = (names?: string[]) => {
+    const picked: VotePerson[] = [];
+    (names || []).forEach(name => {
+      const target = normalizeEmployeeName(name);
+      list.forEach(person => {
+        if (
+          normalizeEmployeeName(person.name) === target &&
+          !picked.includes(person)
+        ) {
+          picked.push(person);
+        }
+      });
+    });
+    return picked;
+  };
+
+  const firstPicked = pickByName(rule.first);
+  const lastPicked = pickByName(rule.last);
+  const middle = list.filter(
+    person => !firstPicked.includes(person) && !lastPicked.includes(person)
+  );
+  return [...firstPicked, ...middle, ...lastPicked];
+};
+
 const buildDeptGroups = (
   list: VotePerson[],
   deptList: VoteDeptOptionWithTop[]
@@ -994,7 +1195,10 @@ const buildDeptGroups = (
     .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "zh-CN"))
     .map(group => ({
       ...group,
-      people: [...group.people].sort(comparePerson)
+      people: applyPersonOrderRules(
+        group.name,
+        [...group.people].sort(comparePerson)
+      )
     }));
 };
 
@@ -1003,11 +1207,11 @@ const deptGroups = computed(() =>
 );
 
 watch(deptGroups, groups => {
-  if (
-    activeDept.value !== "all" &&
-    !groups.some(group => group.key === activeDept.value)
-  ) {
-    activeDept.value = "all";
+  if (!activeDepts.value.length) return;
+  const validKeys = new Set(groups.map(group => group.key));
+  const next = activeDepts.value.filter(key => validKeys.has(key));
+  if (next.length !== activeDepts.value.length) {
+    activeDepts.value = next;
   }
 });
 
@@ -1022,8 +1226,20 @@ const matchName = (name: string, term: string) => {
 /** 顶层分组分栏：前台（左）/ 中台（中）/ 后台（右）/ 集团管理中心 …
  *  分栏始终按全部部门生成，部门筛选 / 搜索 / 只看我已贴只过滤成员，
  *  保证筛选或搜索无结果时几个部门分栏卡片仍然展示。 */
+/** 是否命中「只看我投过 / 只看我没投过 / 只看我没投满」范围 */
+const matchesVoteScope = (person: VotePerson) => {
+  if (onlyVoted.value) return personHasMyVote(person.key);
+  if (onlyNotVoted.value) return !personHasMyVote(person.key);
+  if (onlyNotFull.value) {
+    return myVotesFor(person.key).length < MAX_TAGS_PER_PERSON;
+  }
+  return true;
+};
+
 const visibleColumns = computed(() => {
   const term = keyword.value.trim().toLowerCase();
+  const selectedDepts = new Set(activeDepts.value);
+  const hasDeptFilter = selectedDepts.size > 0;
   const columns: Array<{
     key: string;
     label: string;
@@ -1033,13 +1249,11 @@ const visibleColumns = computed(() => {
     groups: DeptGroup[];
   }> = [];
   deptGroups.value.forEach(group => {
-    const inDeptScope =
-      activeDept.value === "all" || group.key === activeDept.value;
+    const inDeptScope = !hasDeptFilter || selectedDepts.has(group.key);
     const matchedPeople = inDeptScope
       ? group.people.filter(
           person =>
-            (!onlyVoted.value || personHasMyVote(person.key)) &&
-            (!term || matchName(person.name, term))
+            matchesVoteScope(person) && (!term || matchName(person.name, term))
         )
       : [];
     const topGroup = group.topGroup || OTHER_TOP_GROUP;
@@ -1065,12 +1279,19 @@ const visibleColumns = computed(() => {
   return columns.sort((a, b) => topGroupRank(a.key) - topGroupRank(b.key));
 });
 
-/** 分栏内无匹配成员时的提示文案 */
-const boardEmptyText = computed(() =>
-  onlyVoted.value && myVotedPeopleCount.value === 0
-    ? t("vote.emptyMyVotes")
-    : t("vote.empty")
-);
+/** 分栏内 / 顶部空态提示文案（区分只看我投过 / 只看我没投过 / 只看我没投满） */
+const voteEmptyText = computed(() => {
+  if (onlyVoted.value && myVotedPeopleCount.value === 0) {
+    return t("vote.emptyMyVotes");
+  }
+  if (onlyNotVoted.value && myNotVotedPeopleCount.value === 0) {
+    return t("vote.emptyNotVoted");
+  }
+  if (onlyNotFull.value && myNotFullPeopleCount.value === 0) {
+    return t("vote.emptyNotFull");
+  }
+  return t("vote.empty");
+});
 
 /** 部门下拉「全部」选项文案 */
 const allDeptOptionLabel = computed(
@@ -1122,6 +1343,28 @@ onBeforeUnmount(() => {
 
   100% {
     background-position: -100% 0;
+  }
+}
+
+/* 头图银白高光：从左到右扫过 */
+@keyframes vote-hero-sheen {
+  0% {
+    opacity: 0;
+    transform: translateX(-150%) skewX(-16deg);
+  }
+
+  6% {
+    opacity: 1;
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  22%,
+  100% {
+    opacity: 0;
+    transform: translateX(280%) skewX(-16deg);
   }
 }
 
@@ -1395,6 +1638,42 @@ onBeforeUnmount(() => {
   text-align: center;
 }
 
+/* 一键回到顶部 */
+.pvote-backtop {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border-radius: 12px;
+  box-shadow: none;
+}
+
+.pvote-backtop-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-size: 18px;
+  color: #6366f1;
+  background: #fff;
+  border: 1px solid #c7d2fe;
+  border-radius: 12px;
+  box-shadow: 0 10px 24px -12px rgb(99 102 241 / 65%);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    transform 0.2s ease;
+}
+
+.pvote-backtop-btn:hover {
+  color: #fff;
+  background: #6366f1;
+  border-color: #6366f1;
+  transform: translateY(-2px);
+}
+
 .vote-page {
   box-sizing: border-box;
   display: flex;
@@ -1446,6 +1725,30 @@ onBeforeUnmount(() => {
   content: "";
   background: rgb(236 72 153 / 26%);
   border-radius: 50%;
+}
+
+/* 银白色高光扫光：从左到右循环扫过头图 */
+.vote-hero-sheen {
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  left: 0;
+  z-index: 0;
+  width: 46%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    rgb(255 255 255 / 0%) 0%,
+    rgb(226 238 255 / 5%) 28%,
+    rgb(255 255 255 / 14%) 44%,
+    rgb(232 242 255 / 26%) 50%,
+    rgb(255 255 255 / 14%) 56%,
+    rgb(226 238 255 / 5%) 72%,
+    rgb(255 255 255 / 0%) 100%
+  );
+  filter: blur(4px);
+  mix-blend-mode: screen;
+  animation: vote-hero-sheen 14s ease-in-out infinite;
 }
 
 .vote-hero-main {
@@ -1606,7 +1909,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
   gap: 8px;
   align-items: center;
-  width: 380px;
+  width: 420px;
   height: 36px;
   padding: 0 6px 0 12px;
   background: #fff;
@@ -1674,6 +1977,70 @@ onBeforeUnmount(() => {
 .vote-dept-select :deep(.el-select__placeholder.is-transparent) {
   font-weight: 400;
   color: #909399;
+}
+
+.vote-dept-select :deep(.el-select__selection) {
+  gap: 4px;
+}
+
+.vote-dept-select :deep(.el-tag) {
+  max-width: 100%;
+  height: 24px;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-color: #c7d2fe;
+  border-radius: 6px;
+}
+
+.vote-dept-select :deep(.el-tag .el-tag__content) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vote-dept-select :deep(.el-tag .el-tag__close) {
+  color: #6366f1;
+}
+
+.vote-dept-select :deep(.el-tag .el-tag__close:hover) {
+  color: #fff;
+  background: #6366f1;
+}
+
+.vote-dept-clear {
+  display: inline-flex;
+  flex: none;
+  gap: 3px;
+  align-items: center;
+  height: 26px;
+  padding: 0 8px;
+  margin-left: 2px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6366f1;
+  white-space: nowrap;
+  cursor: pointer;
+  background: #eef2ff;
+  border: 1px solid #dbe3ff;
+  border-radius: 8px;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease;
+}
+
+.vote-dept-clear:hover {
+  color: #4338ca;
+  background: #e0e7ff;
+  border-color: #c7d2fe;
+}
+
+.vote-dept-clear .el-icon {
+  font-size: 13px;
 }
 
 /* ===== 部门分组 ===== */

@@ -27,7 +27,7 @@ export const HIDDEN_DEPT_KEYWORDS = ["仓储", "乐佩"];
 export const KEEP_NAMES_IN_HIDDEN_DEPT = ["张杰杰", "袁瓅"];
 
 /** 任意部门下都不展示的员工姓名（占位 / 外包 / 特定排除账号） */
-export const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞"];
+export const HIDDEN_EMPLOYEE_NAMES = ["外包设计", "丁春霞", "夏莱"];
 
 /**
  * 部门排序定制规则（可选，在默认排序之后应用）
@@ -54,3 +54,27 @@ export const EMPLOYEE_DEPT_OVERRIDES: Array<{
   topGroup: string;
   deptName: string;
 }> = [{ name: "李玉伟", topGroup: "集团管理中心", deptName: "集团研发中心" }];
+
+/**
+ * 部门内成员排序定制（可选，在默认「入职日期升序」排序之后应用）
+ * - deptName：部门在分栏内展示的名称（去掉顶层前缀后的路径，如「行政部」「人力资源部」）
+ * - first：排在该部门最前面的员工姓名（按数组顺序）
+ * - last：排在该部门最后面的员工姓名（按数组顺序）
+ * 未列出的员工保持默认的入职日期排序。
+ */
+export const DEPT_PERSON_ORDER_RULES: Array<{
+  deptName: string;
+  first?: string[];
+  last?: string[];
+}> = [
+  { deptName: "行政部", last: ["蒋凤娟"] },
+  { deptName: "人力资源部", first: ["董思萍"] },
+  { deptName: "大市场部 / 内容营销CM / 创意设计组", first: ["廖佳晨"] },
+  { deptName: "CRM / 客户服务", first: ["陶莹"] },
+  { deptName: "法务部", first: ["廖新玲"] },
+  { deptName: "NPD", first: ["王微"] },
+  { deptName: "大市场部 / 数字营销DM", first: ["余甜甜"] },
+  { deptName: "大市场部 / 产品市场PM", first: ["万璐瑶"] },
+  { deptName: "货架电商 / 天猫业务单元 / 主粮", first: ["刘天然"] },
+  { deptName: "内容电商 / 抖音电商组", first: ["梁钰", "方林霞"] }
+];
